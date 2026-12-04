@@ -9,6 +9,7 @@ import com.gras.grasbackend.entity.User;
 import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.RoleRepository;
 import com.gras.grasbackend.repository.UserRepository;
+import com.gras.grasbackend.security.BootstrapGuard;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,16 +28,19 @@ public class AuthService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
+    private final BootstrapGuard bootstrapGuard;
 
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordEncoder passwordEncoder,
-            JwtTokenService jwtTokenService) {
+            JwtTokenService jwtTokenService,
+            BootstrapGuard bootstrapGuard) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
+        this.bootstrapGuard = bootstrapGuard;
     }
 
     @Transactional
@@ -66,6 +70,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponse bootstrapFirstAdmin(BootstrapRequest request) {
+        bootstrapGuard.verify(request.setupToken());
         synchronized (BOOTSTRAP_LOCK) {
             if (userRepository.count() > 0) {
                 throw new IllegalStateException("Le compte administrateur initial existe déjà");

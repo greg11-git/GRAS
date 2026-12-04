@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: gras-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: commit
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: cloud
+      - key: GRAS_MQTT_ENABLED
+        value: "false"
+      - key: GRAS_DB_URL
+        sync: false
+      - key: GRAS_DB_USERNAME
+        sync: false
+      - key: GRAS_DB_PASSWORD
+        sync: false
+      - key: GRAS_JWT_SECRET
+        generateValue: true
+      - key: GRAS_BOOTSTRAP_TOKEN
+        generateValue: true
+      - key: GRAS_CORS_ALLOWED_ORIGINS
+        value: https://greg11-git.github.io

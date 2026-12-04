@@ -96,7 +96,7 @@ export default function App() {
       const auth = await apiRequest<AuthResponse>(`/auth/${payload.mode}`, {
         method: 'POST',
         body: payload.mode === 'bootstrap'
-          ? { nom: payload.nom, email: payload.email, password: payload.password }
+          ? { nom: payload.nom, email: payload.email, password: payload.password, setupToken: payload.setupToken }
           : { email: payload.email, password: payload.password },
       });
       const newToken = auth.accessToken || auth.token;

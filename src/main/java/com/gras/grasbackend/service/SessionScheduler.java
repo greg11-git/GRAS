@@ -17,7 +17,7 @@ public class SessionScheduler {
         this.sessionService = sessionService;
     }
 
-    @Scheduled(fixedRate = 1000)
+    @Scheduled(fixedDelayString = "${gras.sessions.check-interval-ms:1000}")
     public void checkSessions() {
         try {
             sessionService.checkAllActiveSessions();

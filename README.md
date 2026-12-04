@@ -44,6 +44,14 @@ Ouvrez ensuite `http://127.0.0.1:5174`. Vite relaie `/api` vers le backend local
 
 Le frontend statique est publié par GitHub Pages à `https://greg11-git.github.io/GRAS/`. Pour le relier à un backend public, définissez la variable GitHub Actions `GRAS_API_BASE_URL` avec une adresse HTTPS terminant par `/api`, puis relancez le workflow « Publish frontend ». Cette variable est intégrée au JavaScript public : elle doit contenir une URL, jamais un secret. GitHub Pages n'héberge ni l'API Java ni MySQL.
 
+## Démonstration en ligne
+
+Le dépôt fournit un `Dockerfile` pour l'API Spring Boot, un `render.yaml` pour un service Render de formule gratuite et un `netlify.toml` pour le frontend. L'API peut utiliser TiDB Cloud Starter en mode compatible MySQL. Render doit recevoir `GRAS_DB_URL`, `GRAS_DB_USERNAME` et `GRAS_DB_PASSWORD` dans ses variables privées. L'URL JDBC doit viser la base `test` de TiDB sur le port 4000 et imposer `sslMode=VERIFY_IDENTITY`. Ne placez jamais ces valeurs dans Git ou dans une variable `VITE_`.
+
+Le profil `cloud` crée les tables manquantes au premier démarrage (`GRAS_DDL_AUTO=update`) ; après la création initiale, réglez `GRAS_DDL_AUTO=validate` pour que les redéploiements ne modifient plus le schéma. Le profil refuse de démarrer si `GRAS_BOOTSTRAP_TOKEN` contient moins de 32 caractères. Render génère ce code et `GRAS_JWT_SECRET`; le code d'installation est saisi une seule fois dans le formulaire « Créer l'administrateur ». Configurez `GRAS_CORS_ALLOWED_ORIGINS` avec l'origine HTTPS exacte du frontend Netlify, sans chemin final. Netlify doit recevoir `VITE_API_BASE_URL=https://adresse-de-l-api.onrender.com/api` comme variable de build, puis être redéployé.
+
+Ces formules gratuites servent à une démonstration. Render peut arrêter le serveur après une période sans requête, puis mettre environ une minute à le réveiller. TiDB limite les requêtes lorsque le quota gratuit est épuisé. Une disponibilité permanente n'est pas garantie.
+
 Ne stockez pas ces secrets dans Git. En production, fournissez-les au gestionnaire de secrets de l’environnement d’exécution. Le jeton JWT expire après huit heures par défaut; `GRAS_JWT_EXPIRATION_SECONDS` permet de changer cette durée.
 
 ## Premier accès

@@ -26,7 +26,7 @@ class PasswordLengthPolicyTest {
     void bootstrapAcceptsEightCharacterPassword() {
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator validator = factory.getValidator();
-            BootstrapRequest request = new BootstrapRequest("Example", "admin@example.invalid", "example8");
+            BootstrapRequest request = new BootstrapRequest("Example", "admin@example.invalid", "example8", null);
 
             assertTrue(validator.validate(request).isEmpty());
         }
