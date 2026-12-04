@@ -42,6 +42,8 @@ npm run dev
 
 Ouvrez ensuite `http://127.0.0.1:5174`. Vite relaie `/api` vers le backend local sur 8081. Ces ports évitent le conflit avec une autre application locale sur 8080 et 5173. La configuration des devises et des déploiements distants est décrite dans [frontend/README.md](frontend/README.md).
 
+Le frontend statique est publié par GitHub Pages à `https://greg11-git.github.io/GRAS/`. Pour le relier à un backend public, définissez la variable GitHub Actions `GRAS_API_BASE_URL` avec une adresse HTTPS terminant par `/api`, puis relancez le workflow « Publish frontend ». Cette variable est intégrée au JavaScript public : elle doit contenir une URL, jamais un secret. GitHub Pages n'héberge ni l'API Java ni MySQL.
+
 Ne stockez pas ces secrets dans Git. En production, fournissez-les au gestionnaire de secrets de l’environnement d’exécution. Le jeton JWT expire après huit heures par défaut; `GRAS_JWT_EXPIRATION_SECONDS` permet de changer cette durée.
 
 ## Premier accès
