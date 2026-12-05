@@ -1,0 +1,55 @@
+package com.gras.grasbackend.security;
+
+import com.gras.grasbackend.entity.Room;
+import com.gras.grasbackend.entity.RoomMembership;
+import com.gras.grasbackend.repository.RoomMembershipRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.access.AccessDeniedException;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class RoomAccessServiceTest {
+
+    private final RoomMembershipRepository memberships = mock(RoomMembershipRepository.class);
+    private final RoomAccessService access = new RoomAccessService(memberships);
+
+    @Test
+    void memberCanUseOwnActiveRoom() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setStatus("ACTIVE");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("OWNER");
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("owner@example.test", 7L))
+                .thenReturn(Optional.of(membership));
+
+        assertEquals(7L, access.requireRoom("owner@example.test", 7L).getId());
+    }
+
+    @Test
+    void anotherRoomsIdDoesNotGrantAccess() {
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("owner@example.test", 8L))
+                .thenReturn(Optional.empty());
+        assertThrows(AccessDeniedException.class, () -> access.requireRoom("owner@example.test", 8L));
+    }
+
+    @Test
+    void suspendedRoomDeniesExistingMember() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setStatus("SUSPENDED");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("OWNER");
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("owner@example.test", 7L))
+                .thenReturn(Optional.of(membership));
+
+        assertThrows(AccessDeniedException.class, () -> access.requireRoom("owner@example.test", 7L));
+    }
+}
