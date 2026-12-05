@@ -14,6 +14,10 @@ public class Poste {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
+
     @Column(unique=true, length=50)
     private String code;
 
@@ -45,6 +49,9 @@ public class Poste {
     public Poste(){
 
     }
+
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
 
     public Float getActif() {
         return actif;

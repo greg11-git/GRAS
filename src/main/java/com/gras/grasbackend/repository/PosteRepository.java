@@ -8,8 +8,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface PosteRepository extends JpaRepository<Poste, Long> {
+    List<Poste> findAllByRoom_Id(Long roomId);
+    Optional<Poste> findByIdAndRoom_Id(Long id, Long roomId);
     boolean existsByIdAndTarifs_Id(Long posteId, Long tarifId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -3,7 +3,7 @@ package com.gras.grasbackend.controller;
 import com.gras.grasbackend.entity.Poste;
 import com.gras.grasbackend.service.PosteService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -18,34 +18,36 @@ public class PosteController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Poste>>getAllPostes(){
-        return ResponseEntity.ok(posteService.getAllPostes());
+    public ResponseEntity<List<Poste>>getAllPostes(@RequestHeader("X-GRAS-Room-ID") Long roomId,
+            @AuthenticationPrincipal String email){
+        return ResponseEntity.ok(posteService.getAllPostes(roomId, email));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Poste>getPosteById(@PathVariable Long id){
+    public ResponseEntity<Poste>getPosteById(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, @AuthenticationPrincipal String email){
 
-        return posteService.getPosteById(id)
+        return posteService.getPosteById(id, roomId, email)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Poste>createPoste(@RequestBody Poste poste){
-        return ResponseEntity.ok(posteService.createPoste(poste));
+    public ResponseEntity<Poste>createPoste(@RequestBody Poste poste,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, @AuthenticationPrincipal String email){
+        return ResponseEntity.ok(posteService.createPoste(poste, roomId, email));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Poste> updatePoste(@PathVariable Long id, @RequestBody Poste poste) {
-        return ResponseEntity.ok(posteService.updatePoste(id, poste));
+    public ResponseEntity<Poste> updatePoste(@PathVariable Long id, @RequestBody Poste poste,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, @AuthenticationPrincipal String email) {
+        return ResponseEntity.ok(posteService.updatePoste(id, poste, roomId, email));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void>deletePoste(@PathVariable Long id){
-        posteService.deletePoste(id);
+    public ResponseEntity<Void>deletePoste(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, @AuthenticationPrincipal String email){
+        posteService.deletePoste(id, roomId, email);
 
         return ResponseEntity.noContent().build();
     }

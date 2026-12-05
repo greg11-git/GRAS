@@ -15,6 +15,19 @@ public class RoomAccessService {
     }
 
     public Room requireRoom(String email, Long roomId) {
+        return requireMembership(email, roomId).getRoom();
+    }
+
+    public Room requirePermission(String email, Long roomId, RoomPermission permission) {
+        RoomMembership membership = requireMembership(email, roomId);
+        if (!"OWNER".equals(membership.getRole())
+                && (permission == null || !membership.getPermissions().contains(permission))) {
+            throw new AccessDeniedException("Permission refusée");
+        }
+        return membership.getRoom();
+    }
+
+    private RoomMembership requireMembership(String email, Long roomId) {
         if (email == null || roomId == null) {
             throw new AccessDeniedException("Accès à la salle refusé");
         }
@@ -24,6 +37,6 @@ public class RoomAccessService {
         if (!membership.isActive() || room == null || !"ACTIVE".equals(room.getStatus())) {
             throw new AccessDeniedException("Accès à la salle refusé");
         }
-        return room;
+        return membership;
     }
 }

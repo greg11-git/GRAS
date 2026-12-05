@@ -5,6 +5,8 @@ import com.gras.grasbackend.entity.Tarif;
 import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.PosteRepository;
 import com.gras.grasbackend.repository.TarifRepository;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.RoomPermission;
 
 import org.springframework.stereotype.Service;
 
@@ -18,24 +20,29 @@ import java.util.Set;
 public class PosteService {
     private final PosteRepository posteRepository ;
     private final TarifRepository tarifRepository;
+    private final RoomAccessService roomAccess;
 
-    public PosteService(PosteRepository posteRepository, TarifRepository tarifRepository){
+    public PosteService(PosteRepository posteRepository, TarifRepository tarifRepository, RoomAccessService roomAccess){
         this.posteRepository=posteRepository;
         this.tarifRepository = tarifRepository;
+        this.roomAccess = roomAccess;
     }
 
-    public List<Poste> getAllPostes(){
-        return posteRepository.findAll();
+    public List<Poste> getAllPostes(Long roomId, String actorEmail){
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_POSTES);
+        return posteRepository.findAllByRoom_Id(roomId);
     }
 
-    public Optional<Poste> getPosteById(Long id){
-        return posteRepository.findById(id);
+    public Optional<Poste> getPosteById(Long id, Long roomId, String actorEmail){
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_POSTES);
+        return posteRepository.findByIdAndRoom_Id(id, roomId);
     }
 
-    public Poste createPoste(Poste poste){
+    public Poste createPoste(Poste poste, Long roomId, String actorEmail){
         validateCode(poste.getCode());
         poste.setId(null);
-        poste.setTarifs(resolveTarifs(poste.getTarifs()));
+        poste.setRoom(roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_POSTES));
+        poste.setTarifs(resolveTarifs(poste.getTarifs(), roomId));
         if (poste.getActif() == null) {
             poste.setActif(1F);
         }
@@ -47,25 +54,29 @@ public class PosteService {
         return posteRepository.save(poste);
     }
 
-    public Poste updatePoste(Long id, Poste changes) {
+    public Poste updatePoste(Long id, Poste changes, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_POSTES);
         validateCode(changes.getCode());
-        Poste poste = posteRepository.findById(id)
+        Poste poste = posteRepository.findByIdAndRoom_Id(id, roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Poste introuvable"));
         poste.setCode(changes.getCode());
         poste.setNom(changes.getNom());
         poste.setType(changes.getType());
         poste.setStatut(changes.getStatut());
         poste.setActif(changes.getActif());
-        poste.setTarifs(resolveTarifs(changes.getTarifs()));
+        poste.setTarifs(resolveTarifs(changes.getTarifs(), roomId));
         poste.setUpdatedAt(LocalDateTime.now());
         return posteRepository.save(poste);
     }
 
-    public void deletePoste(Long id) {
-        posteRepository.deleteById(id);
+    public void deletePoste(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_POSTES);
+        Poste poste = posteRepository.findByIdAndRoom_Id(id, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Poste introuvable"));
+        posteRepository.delete(poste);
     }
 
-    private Set<Tarif> resolveTarifs(Set<Tarif> requestedTarifs) {
+    private Set<Tarif> resolveTarifs(Set<Tarif> requestedTarifs, Long roomId) {
         Set<Tarif> resolved = new LinkedHashSet<>();
         if (requestedTarifs == null) {
             return resolved;
@@ -74,7 +85,7 @@ public class PosteService {
             if (requestedTarif.getId() == null) {
                 throw new IllegalArgumentException("Chaque tarif associé doit avoir un identifiant");
             }
-            resolved.add(tarifRepository.findById(requestedTarif.getId())
+            resolved.add(tarifRepository.findByIdAndRoom_Id(requestedTarif.getId(), roomId)
                     .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable")));
         }
         return resolved;

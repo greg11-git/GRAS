@@ -15,6 +15,13 @@ public class Tarif {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
+
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
+
     private String nom;
 
     @Column(name = "duree_minutes")

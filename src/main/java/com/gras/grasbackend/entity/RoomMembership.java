@@ -1,15 +1,22 @@
 package com.gras.grasbackend.entity;
 
+import com.gras.grasbackend.security.RoomPermission;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "room_memberships", uniqueConstraints =
@@ -33,6 +40,13 @@ public class RoomMembership {
     @Column(nullable = false)
     private boolean active = true;
 
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "room_membership_permissions",
+            joinColumns = @JoinColumn(name = "membership_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "permission", nullable = false, length = 40)
+    private Set<RoomPermission> permissions = new HashSet<>();
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public User getUser() { return user; }
@@ -43,4 +57,8 @@ public class RoomMembership {
     public void setRole(String role) { this.role = role; }
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+    public Set<RoomPermission> getPermissions() { return permissions; }
+    public void setPermissions(Set<RoomPermission> permissions) {
+        this.permissions = permissions == null ? new HashSet<>() : new HashSet<>(permissions);
+    }
 }

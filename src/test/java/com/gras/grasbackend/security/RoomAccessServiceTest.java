@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -51,5 +52,38 @@ class RoomAccessServiceTest {
                 .thenReturn(Optional.of(membership));
 
         assertThrows(AccessDeniedException.class, () -> access.requireRoom("owner@example.test", 7L));
+    }
+
+    @Test
+    void ownerCanManagePostes() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setStatus("ACTIVE");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("OWNER");
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("owner@example.test", 7L))
+                .thenReturn(Optional.of(membership));
+
+        assertEquals(7L, access.requirePermission("owner@example.test", 7L,
+                RoomPermission.MANAGE_POSTES).getId());
+    }
+
+    @Test
+    void employeeNeedsExplicitPermission() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setStatus("ACTIVE");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("EMPLOYEE");
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("staff@example.test", 7L))
+                .thenReturn(Optional.of(membership));
+
+        assertThrows(AccessDeniedException.class, () -> access.requirePermission(
+                "staff@example.test", 7L, RoomPermission.MANAGE_POSTES));
+        membership.setPermissions(Set.of(RoomPermission.READ_POSTES));
+        assertEquals(7L, access.requirePermission("staff@example.test", 7L,
+                RoomPermission.READ_POSTES).getId());
     }
 }
