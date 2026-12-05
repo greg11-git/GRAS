@@ -6,6 +6,7 @@ import com.gras.grasbackend.security.JwtAuthenticationFilter;
 import com.gras.grasbackend.security.LoginAttemptLimiter;
 import com.gras.grasbackend.security.SecurityConfig;
 import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.PlatformAccessService;
 import com.gras.grasbackend.service.AuthService;
 import com.gras.grasbackend.service.JwtTokenService;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,7 @@ class LoginRateLimitHttpTest {
     @MockitoBean JwtTokenService jwtTokenService;
     @MockitoBean UserRepository users;
     @MockitoBean RoomAccessService rooms;
+    @MockitoBean PlatformAccessService platformAccess;
 
     @Test
     void eleventhFailureFromSameAddressIsThrottled() throws Exception {
