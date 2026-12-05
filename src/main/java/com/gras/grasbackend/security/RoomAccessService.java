@@ -37,6 +37,14 @@ public class RoomAccessService {
         return requireMembership(email, roomId).getRoom();
     }
 
+    public Room requireOwner(String email, Long roomId) {
+        RoomMembership membership = requireMembership(email, roomId);
+        if (!"OWNER".equals(membership.getRole())) {
+            throw new AccessDeniedException("Accès réservé au propriétaire de la salle");
+        }
+        return membership.getRoom();
+    }
+
     public Room requirePermission(String email, Long roomId, RoomPermission permission) {
         RoomMembership membership = requireMembership(email, roomId);
         if (!"OWNER".equals(membership.getRole())

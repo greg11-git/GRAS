@@ -9,4 +9,6 @@ import java.util.List;
 public interface RoomMembershipRepository extends JpaRepository<RoomMembership, Long> {
     Optional<RoomMembership> findByUser_EmailIgnoreCaseAndRoom_Id(String email, Long roomId);
     List<RoomMembership> findAllByUser_EmailIgnoreCase(String email);
+    List<RoomMembership> findAllByRoom_Id(Long roomId);
+    Optional<RoomMembership> findByIdAndRoom_Id(Long id, Long roomId);
 }

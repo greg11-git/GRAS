@@ -1,50 +1,55 @@
 package com.gras.grasbackend.controller;
 
-import com.gras.grasbackend.entity.User;
-import com.gras.grasbackend.service.UserService;
-
+import com.gras.grasbackend.service.RoomTeamService;
+import com.gras.grasbackend.service.RoomTeamService.TeamMember;
+import com.gras.grasbackend.service.RoomTeamService.TeamUpdate;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/users")
-@PreAuthorize("hasRole('ADMIN')")
 public class UserController {
-    private final UserService userService;
+    private final RoomTeamService team;
 
-    public UserController(UserService userService){
-        this.userService = userService;
+    public UserController(RoomTeamService team) {
+        this.team = team;
     }
 
     @GetMapping
-    public ResponseEntity<List<User>>getAllUsers(){
-        return ResponseEntity.ok(userService.getAllUsers());
+    public List<TeamMember> list(Authentication authentication,
+                                 @RequestHeader("X-GRAS-Room-ID") Long roomId) {
+        return team.list(authentication.getName(), roomId);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<User>getUserById(@PathVariable Long id){
-
-        return userService.getUserById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
-    }
-
-    @PostMapping
-    public ResponseEntity<User>createUser(@RequestBody User user){
-        return ResponseEntity.ok(userService.createUser(user));
+    public TeamMember get(Authentication authentication,
+                          @RequestHeader("X-GRAS-Room-ID") Long roomId,
+                          @PathVariable Long id) {
+        return team.get(authentication.getName(), roomId, id);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<User> updateUser(@PathVariable Long id, @RequestBody User user) {
-        return ResponseEntity.ok(userService.updateUser(id, user));
+    public TeamMember update(Authentication authentication,
+                             @RequestHeader("X-GRAS-Room-ID") Long roomId,
+                             @PathVariable Long id, @RequestBody TeamUpdate request) {
+        return team.update(authentication.getName(), roomId, id, request);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void>deleteUser(@PathVariable Long id){
-        userService.deleteUser(id);
-
+    public ResponseEntity<Void> deactivate(Authentication authentication,
+                                           @RequestHeader("X-GRAS-Room-ID") Long roomId,
+                                           @PathVariable Long id) {
+        team.deactivate(authentication.getName(), roomId, id);
         return ResponseEntity.noContent().build();
     }
 }

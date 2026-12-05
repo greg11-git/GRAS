@@ -89,6 +89,22 @@ class RoomAccessServiceTest {
     }
 
     @Test
+    void employeeCannotManageTeamEvenIfPermissionWasStored() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setStatus("ACTIVE");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("EMPLOYEE");
+        membership.setPermissions(Set.of(RoomPermission.MANAGE_USERS));
+        when(memberships.findByUser_EmailIgnoreCaseAndRoom_Id("staff@example.test", 7L))
+                .thenReturn(Optional.of(membership));
+
+        assertThrows(AccessDeniedException.class,
+                () -> access.requireOwner("staff@example.test", 7L));
+    }
+
+    @Test
     void roomListComesOnlyFromAuthenticatedMemberships() {
         Room room = new Room();
         room.setId(12L);
