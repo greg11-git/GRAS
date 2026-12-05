@@ -5,9 +5,11 @@ import com.gras.grasbackend.dto.AuthenticatedUserResponse;
 import com.gras.grasbackend.dto.BootstrapRequest;
 import com.gras.grasbackend.dto.LoginRequest;
 import com.gras.grasbackend.entity.Role;
+import com.gras.grasbackend.entity.PlatformAdmin;
 import com.gras.grasbackend.entity.User;
 import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.RoleRepository;
+import com.gras.grasbackend.repository.PlatformAdminRepository;
 import com.gras.grasbackend.repository.UserRepository;
 import com.gras.grasbackend.security.BootstrapGuard;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -26,6 +28,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final PlatformAdminRepository platformAdmins;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final BootstrapGuard bootstrapGuard;
@@ -33,11 +36,13 @@ public class AuthService {
     public AuthService(
             UserRepository userRepository,
             RoleRepository roleRepository,
+            PlatformAdminRepository platformAdmins,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
             BootstrapGuard bootstrapGuard) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.platformAdmins = platformAdmins;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.bootstrapGuard = bootstrapGuard;
@@ -88,6 +93,9 @@ public class AuthService {
             user.setCreatedAt(now);
             user.setUpdatedAt(now);
             User saved = userRepository.save(user);
+            PlatformAdmin platformAdmin = new PlatformAdmin();
+            platformAdmin.setUser(saved);
+            platformAdmins.save(platformAdmin);
             return createResponse(saved.getEmail());
         }
     }
