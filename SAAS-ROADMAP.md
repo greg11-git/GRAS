@@ -99,6 +99,12 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
 6. Déployer l'interface et l'API compatibles, puis lancer un essai avec deux
    salles de test ; vérifier qu'aucune donnée ne traverse la frontière.
 
+L'inventaire SQL en lecture seule se trouve dans `docs/migration-preflight.sql`.
+La console TiDB doit être accessible et une sauvegarde exportée avant toute
+migration. La branche de travail ne doit pas remplacer la version publique
+tant que cette étape et les parcours d'invitation et de facturation ne passent
+pas les tests de bout en bout.
+
 ## Décisions externes encore nécessaires
 
 - Prestataire Mobile Money disposant d'un compte marchand activé au Cameroun,

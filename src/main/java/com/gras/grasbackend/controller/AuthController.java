@@ -7,6 +7,7 @@ import com.gras.grasbackend.dto.LoginRequest;
 import com.gras.grasbackend.service.AuthService;
 import com.gras.grasbackend.security.LoginAttemptLimiter;
 import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.PlatformAccessService;
 import com.gras.grasbackend.dto.RoomAccessResponse;
 import jakarta.validation.Valid;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,12 +31,14 @@ public class AuthController {
     private final AuthService authService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final RoomAccessService roomAccess;
+    private final PlatformAccessService platformAccess;
 
     public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter,
-            RoomAccessService roomAccess) {
+            RoomAccessService roomAccess, PlatformAccessService platformAccess) {
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
         this.roomAccess = roomAccess;
+        this.platformAccess = platformAccess;
     }
 
     @PostMapping("/login")
@@ -68,4 +71,11 @@ public class AuthController {
     public List<RoomAccessResponse> rooms(Authentication authentication) {
         return roomAccess.listRooms(authentication.getName());
     }
+
+    @GetMapping("/platform-access")
+    public PlatformAccessResponse platformAccess(Authentication authentication) {
+        return new PlatformAccessResponse(platformAccess.isPlatformAdmin(authentication.getName()));
+    }
+
+    public record PlatformAccessResponse(boolean platformAdmin) {}
 }
