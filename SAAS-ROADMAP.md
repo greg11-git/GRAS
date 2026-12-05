@@ -103,6 +103,9 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
    salles de test ; vérifier qu'aucune donnée ne traverse la frontière.
 
 L'inventaire SQL en lecture seule se trouve dans `docs/migration-preflight.sql`.
+L'observation de `gras-db` du 5 décembre 2026 se trouve dans
+`docs/tidb-inventory-2026-12-05.md` ; les tables historiques sont présentes
+dans `test` et Render pointe vers cette instance.
 La console TiDB doit être accessible et une sauvegarde exportée avant toute
 migration. La branche de travail ne doit pas remplacer la version publique
 tant que cette étape et les parcours d'invitation et de facturation ne passent
