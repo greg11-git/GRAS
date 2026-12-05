@@ -5,6 +5,14 @@ export type UserProfile = {
   role: string;
 };
 
+export type RoomAccess = {
+  id: number;
+  name: string;
+  status: 'ACTIVE' | 'SUSPENDED';
+  role: 'OWNER' | 'MANAGER' | 'EMPLOYEE';
+  permissions: string[];
+};
+
 export type AuthResponse = {
   accessToken?: string;
   token?: string;

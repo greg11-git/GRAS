@@ -11,6 +11,7 @@ export class ApiError extends Error {
 export type ApiOptions = {
   method?: string;
   token?: string | null;
+  roomId?: number | null;
   body?: unknown;
   signal?: AbortSignal;
 };
@@ -21,6 +22,7 @@ export async function apiRequest<T>(path: string, options: ApiOptions = {}): Pro
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+  if (options.roomId != null) headers.set('X-GRAS-Room-ID', String(options.roomId));
 
   let response: Response;
   try {

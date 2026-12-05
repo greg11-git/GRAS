@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
-import type { AppPage, UserProfile } from '../types';
+import type { AppPage, RoomAccess, UserProfile } from '../types';
 import { apiRequest } from '../lib/api';
 
 export type Notice = { message: string; kind: 'success' | 'error' | 'info' };
 export type AppContextValue = {
   token: string;
   user: UserProfile;
+  room: RoomAccess;
   api: typeof apiRequest;
   notify: (message: string, kind?: Notice['kind']) => void;
   navigate: (page: AppPage) => void;

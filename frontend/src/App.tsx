@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './components/Icon';
 import { AppContext, type Notice } from './context/AppContext';
 import { ApiError, apiRequest, type ApiOptions } from './lib/api';
-import type { AppPage, AuthResponse, UserProfile } from './types';
+import type { AppPage, AuthResponse, RoomAccess, UserProfile } from './types';
 import { LoginPage, type LoginPayload } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SessionsPage } from './pages/SessionsPage';
@@ -15,6 +15,8 @@ import { CommandsPage } from './pages/CommandsPage';
 import { initials } from './lib/format';
 import { ThemeControl } from './components/ThemeControl';
 import { RoomPage } from './pages/RoomPage';
+import { LocalPinDialog, type PinMode } from './components/LocalPinDialog';
+import { hasLocalPin, removeLocalPin, setLocalPin, verifyLocalPin } from './lib/localPin';
 import './tailwind.css';
 import './styles.css';
 import './theme.css';
@@ -34,29 +36,76 @@ function pageFromHash(): AppPage {
 export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('gras.accessToken'));
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [rooms, setRooms] = useState<RoomAccess[]>([]);
+  const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [page, setPage] = useState<AppPage>(pageFromHash);
   const [checking, setChecking] = useState(Boolean(token));
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const admin = user?.role?.toUpperCase().replace('ROLE_', '') === 'ADMIN';
+  const [pinState, setPinState] = useState<'checking' | 'unlocked' | 'locked'>('checking');
+  const [pinEnabled, setPinEnabled] = useState(false);
+  const [pinMode, setPinMode] = useState<PinMode | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState('');
+  const justAuthenticated = useRef(false);
+  const room = rooms.find(item => item.id === selectedRoomId && item.status === 'ACTIVE') ?? null;
+  const can = (permission: string) => room?.role === 'OWNER' || room?.permissions.includes(permission) === true;
+  const canSeeRoomSettings = can('READ_POSTES') || can('READ_TARIFS') || can('MANAGE_DEVICES');
+  const canManageUsers = room?.role === 'OWNER';
+  const canReadPayments = can('READ_PAYMENTS');
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || user) return;
     let alive = true;
-    apiRequest<UserProfile>('/auth/me', { token })
-      .then((profile) => { if (alive) setUser(profile); })
+    Promise.all([
+      apiRequest<UserProfile>('/auth/me', { token }),
+      apiRequest<RoomAccess[]>('/auth/rooms', { token }),
+    ])
+      .then(([profile, availableRooms]) => {
+        if (!alive) return;
+        setUser(profile);
+        setRooms(availableRooms);
+        const savedId = Number(sessionStorage.getItem('gras.roomId'));
+        const selected = availableRooms.find(item => item.id === savedId && item.status === 'ACTIVE')
+          ?? availableRooms.find(item => item.status === 'ACTIVE');
+        setSelectedRoomId(selected?.id ?? null);
+      })
       .catch(() => {
         if (alive) {
           sessionStorage.removeItem('gras.accessToken');
+          sessionStorage.removeItem('gras.roomId');
           setToken(null);
           setUser(null);
+          setRooms([]);
+          setSelectedRoomId(null);
         }
       })
       .finally(() => { if (alive) setChecking(false); });
     return () => { alive = false; };
-  }, [token]);
+  }, [token, user]);
+
+  useEffect(() => {
+    if (!token || !user) return;
+    const enabled = hasLocalPin(user.id);
+    setPinEnabled(enabled);
+    setPinState(enabled && !justAuthenticated.current ? 'locked' : 'unlocked');
+    justAuthenticated.current = false;
+  }, [token, user]);
+
+  useEffect(() => {
+    if (!pinEnabled || pinState !== 'unlocked') return;
+    let timer: number;
+    const reset = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => { setPinMode(null); setPinState('locked'); }, 15 * 60 * 1000);
+    };
+    const events = ['pointerdown', 'keydown', 'touchstart'] as const;
+    events.forEach(event => window.addEventListener(event, reset));
+    reset();
+    return () => { window.clearTimeout(timer); events.forEach(event => window.removeEventListener(event, reset)); };
+  }, [pinEnabled, pinState]);
 
   useEffect(() => {
     const onHashChange = () => setPage(pageFromHash());
@@ -65,11 +114,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (user && !admin && ['room', 'postes', 'tarifs', 'devices', 'users', 'commands'].includes(page)) {
+    const allowed = page === 'room' ? can('READ_POSTES') : page === 'postes' ? can('READ_POSTES')
+      : page === 'tarifs' ? can('READ_TARIFS') : page === 'devices' || page === 'commands' ? can('MANAGE_DEVICES')
+      : page === 'users' ? canManageUsers : page === 'transactions' ? canReadPayments : true;
+    if (user && room && !allowed) {
       setPage('dashboard');
       window.location.hash = 'dashboard';
     }
-  }, [admin, page, user]);
+  }, [room, page, user, canManageUsers, canReadPayments]);
 
   useEffect(() => {
     if (notice) {
@@ -79,15 +131,20 @@ export default function App() {
   }, [notice]);
 
   const navigate = useCallback((next: AppPage) => {
-    if (!admin && ['room', 'postes', 'tarifs', 'devices', 'users', 'commands'].includes(next)) {
-      setNotice({ message: 'Cette rubrique est réservée à un administrateur.', kind: 'error' });
-      return;
-    }
     setPage(next);
     window.location.hash = next;
     setMobileNavOpen(false);
     window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-  }, [admin]);
+  }, []);
+
+  const selectRoom = useCallback((roomId: number) => {
+    if (!rooms.some(item => item.id === roomId && item.status === 'ACTIVE')) return;
+    sessionStorage.setItem('gras.roomId', String(roomId));
+    setSelectedRoomId(roomId);
+    setPage('dashboard');
+    window.location.hash = 'dashboard';
+    setMobileNavOpen(false);
+  }, [rooms]);
 
   async function authenticate(payload: LoginPayload) {
     setAuthBusy(true);
@@ -101,10 +158,18 @@ export default function App() {
       });
       const newToken = auth.accessToken || auth.token;
       if (!newToken) throw new Error('Le serveur n’a pas renvoyé de jeton d’accès.');
-      const profile = await apiRequest<UserProfile>('/auth/me', { token: newToken });
+      const [profile, availableRooms] = await Promise.all([
+        apiRequest<UserProfile>('/auth/me', { token: newToken }),
+        apiRequest<RoomAccess[]>('/auth/rooms', { token: newToken }),
+      ]);
       sessionStorage.setItem('gras.accessToken', newToken);
+      justAuthenticated.current = true;
       setToken(newToken);
       setUser(profile);
+      setRooms(availableRooms);
+      const initialRoomId = availableRooms.find(item => item.status === 'ACTIVE')?.id ?? null;
+      setSelectedRoomId(initialRoomId);
+      if (initialRoomId != null) sessionStorage.setItem('gras.roomId', String(initialRoomId));
       setPage('dashboard');
       window.location.hash = 'dashboard';
     } catch (error) {
@@ -116,15 +181,62 @@ export default function App() {
 
   const logout = useCallback(() => {
     sessionStorage.removeItem('gras.accessToken');
+    sessionStorage.removeItem('gras.roomId');
+    sessionStorage.removeItem('gras.pinFailures');
     setToken(null);
     setUser(null);
+    setRooms([]);
+    setSelectedRoomId(null);
     setAuthError('');
+    setPinState('checking');
+    setPinMode(null);
+    setPinError('');
     window.location.hash = '';
   }, []);
 
+  async function handlePin(pin: string) {
+    if (!user) return;
+    setPinBusy(true);
+    setPinError('');
+    try {
+      if (pinMode === 'setup') {
+        await setLocalPin(user.id, pin);
+        setPinEnabled(true);
+        setPinMode(null);
+        setNotice({ message: 'Le verrouillage local est activé.', kind: 'success' });
+        return;
+      }
+      const valid = await verifyLocalPin(user.id, pin);
+      if (!valid) {
+        const attempts = Number(sessionStorage.getItem('gras.pinFailures') || '0') + 1;
+        sessionStorage.setItem('gras.pinFailures', String(attempts));
+        if (attempts >= 5) {
+          logout();
+          setAuthError('Trop d’essais. Connectez-vous avec votre mot de passe.');
+        } else setPinError(`Code incorrect. ${5 - attempts} essai${attempts === 4 ? '' : 's'} restant${attempts === 4 ? '' : 's'}.`);
+        return;
+      }
+      sessionStorage.removeItem('gras.pinFailures');
+      if (pinMode === 'disable') {
+        removeLocalPin(user.id);
+        setPinEnabled(false);
+        setPinMode(null);
+        setNotice({ message: 'Le verrouillage local est retiré.', kind: 'success' });
+      } else {
+        await apiRequest('/auth/me', { token });
+        setPinState('unlocked');
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 401) {
+        logout();
+        setAuthError('Votre session a expiré. Connectez-vous avec votre mot de passe.');
+      } else setPinError(cause instanceof Error ? cause.message : 'Vérification impossible.');
+    } finally { setPinBusy(false); }
+  }
+
   const api = useCallback(async <T,>(path: string, options: ApiOptions = {}) => {
     try {
-      return await apiRequest<T>(path, { ...options, token });
+      return await apiRequest<T>(path, { ...options, token, roomId: selectedRoomId });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         logout();
@@ -132,19 +244,23 @@ export default function App() {
       }
       throw error;
     }
-  }, [logout, token]);
+  }, [logout, token, selectedRoomId]);
 
-  const context = useMemo(() => token && user ? {
+  const context = useMemo(() => token && user && room ? {
     token,
     user,
+    room,
     api,
     notify: (message: string, kind: Notice['kind'] = 'success') => setNotice({ message, kind }),
     navigate,
     logout,
-  } : null, [token, user, api, navigate, logout]);
+  } : null, [token, user, room, api, navigate, logout]);
 
   if (checking) return <div className="boot-screen"><span className="boot-mark"><Icon name="spark" /></span><span className="spinner" /><p>Préparation de votre espace…</p></div>;
   if (!token || !user) return <LoginPage onSubmit={authenticate} onModeChange={() => setAuthError('')} busy={authBusy} error={authError} />;
+  if (pinState === 'checking') return <div className="boot-screen"><span className="spinner" /><p>Ouverture de votre espace…</p></div>;
+  if (pinState === 'locked') return <LocalPinDialog mode="unlock" busy={pinBusy} error={pinError} onSubmit={handlePin} onLogout={logout} />;
+  if (!room) return <main className="boot-screen"><span className="boot-mark"><Icon name="spark" /></span><p>Aucune salle active n’est associée à ce compte.</p><button className="button button-primary" onClick={logout}>Se déconnecter</button></main>;
   if (!context) return null;
 
   let content;
@@ -167,27 +283,34 @@ export default function App() {
         <aside className={`sidebar ${mobileNavOpen ? 'sidebar-open' : ''}`}>
           <a href="#dashboard" className="brand-lockup sidebar-brand" onClick={() => navigate('dashboard')}><span className="brand-mark"><Icon name="spark" size={20} /></span><span>GRAS</span><span className="brand-caption">STUDIO</span></a>
           <div className="sidebar-section-label">ESPACE DE TRAVAIL</div>
+          <div className="room-switcher">
+            <label htmlFor="room-select">Salle active</label>
+            <select id="room-select" value={room.id} onChange={event => selectRoom(Number(event.target.value))} disabled={rooms.filter(item => item.status === 'ACTIVE').length < 2}>
+              {rooms.filter(item => item.status === 'ACTIVE').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </div>
           <nav className="sidebar-nav" aria-label="Navigation principale">
             <NavItem page="dashboard" label="Vue d’ensemble" icon="dashboard" current={page} navigate={navigate} />
             <NavItem page="sessions" label="Sessions" icon="sessions" current={page} navigate={navigate} />
             <div className="sidebar-section-label sidebar-admin-label">CONFIGURATION</div>
-            {admin && <>
-              <NavItem page="room" label="Ma salle · 3D" icon="postes" current={page} navigate={navigate} />
-              <NavItem page="postes" label="Postes" icon="postes" current={page} navigate={navigate} />
-              <NavItem page="tarifs" label="Tarifs" icon="tarifs" current={page} navigate={navigate} />
-              <NavItem page="devices" label="Appareils" icon="devices" current={page} navigate={navigate} />
+            {canSeeRoomSettings && <>
+              {can('READ_POSTES') && <NavItem page="room" label="Ma salle · 3D" icon="postes" current={page} navigate={navigate} />}
+              {can('READ_POSTES') && <NavItem page="postes" label="Postes" icon="postes" current={page} navigate={navigate} />}
+              {can('READ_TARIFS') && <NavItem page="tarifs" label="Tarifs" icon="tarifs" current={page} navigate={navigate} />}
+              {can('MANAGE_DEVICES') && <NavItem page="devices" label="Appareils" icon="devices" current={page} navigate={navigate} />}
             </>}
-            <NavItem page="transactions" label="Transactions" icon="transactions" current={page} navigate={navigate} />
-            {admin && <>
+            {canReadPayments && <NavItem page="transactions" label="Transactions" icon="transactions" current={page} navigate={navigate} />}
+            {(canManageUsers || can('MANAGE_DEVICES')) && <>
               <div className="sidebar-section-label sidebar-admin-label">ADMINISTRATION</div>
-              <NavItem page="users" label="Équipe & accès" icon="users" current={page} navigate={navigate} />
-              <NavItem page="commands" label="Commandes MQTT" icon="commands" current={page} navigate={navigate} />
+              {canManageUsers && <NavItem page="users" label="Équipe & accès" icon="users" current={page} navigate={navigate} />}
+              {can('MANAGE_DEVICES') && <NavItem page="commands" label="Commandes MQTT" icon="commands" current={page} navigate={navigate} />}
             </>}
           </nav>
           <div className="sidebar-bottom-card"><div className="sidebar-bottom-icon"><Icon name="spark" size={17} /></div><div><b>Tout est à portée</b><small>Un espace pour tout gérer.</small></div></div>
+          <div className="sidebar-lock-actions"><button onClick={() => { setPinError(''); setPinMode(pinEnabled ? 'disable' : 'setup'); }}>{pinEnabled ? 'Retirer le code local' : 'Configurer un code local'}</button>{pinEnabled && <button onClick={() => { setPinError(''); setPinState('locked'); }}>Verrouiller maintenant</button>}</div>
           <button className="sidebar-user" onClick={logout} title="Se déconnecter">
             <span className="avatar avatar-sidebar">{initials(user.nom || user.email)}</span>
-            <span className="sidebar-user-copy"><b>{user.nom || user.email}</b><small>{admin ? 'Administrateur' : 'Opérateur'}</small></span>
+            <span className="sidebar-user-copy"><b>{user.nom || user.email}</b><small>{room.role === 'OWNER' ? 'Propriétaire' : room.role === 'MANAGER' ? 'Gérant' : 'Employé'}</small></span>
             <Icon name="logout" size={17} />
           </button>
         </aside>
@@ -197,10 +320,11 @@ export default function App() {
             <div className="breadcrumb"><span>GRAS</span><Icon name="chevron" size={14} /><b>{pageLabels[page]}</b></div>
             <div className="topbar-right"><ThemeControl /><span className="topbar-date"><Icon name="calendar" size={15} />{new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date())}</span><span className="topbar-divider" /><span className="topbar-user-name">{user.nom}</span><span className="avatar avatar-top">{initials(user.nom || user.email)}</span></div>
           </header>
-          <main className="main-content" id="main-content" tabIndex={-1}><div key={page} className="route-enter">{content}</div></main>
+          <main className="main-content" id="main-content" tabIndex={-1}><div key={`${room.id}-${page}`} className="route-enter">{content}</div></main>
           <footer className="app-footer"><span>GRAS Studio</span><span>Gestion simple, activité maîtrisée.</span><span>v1.0</span></footer>
         </div>
         {notice && <div className={`toast toast-${notice.kind}`} role="status"><span className="toast-mark">{notice.kind === 'success' ? '✓' : notice.kind === 'error' ? '!' : 'i'}</span><span>{notice.message}</span><button onClick={() => setNotice(null)} aria-label="Fermer"><Icon name="close" size={15} /></button></div>}
+        {pinMode && <div className="local-pin-overlay"><LocalPinDialog mode={pinMode} busy={pinBusy} error={pinError} onSubmit={handlePin} onCancel={() => { setPinMode(null); setPinError(''); }} /></div>}
       </div>
     </AppContext.Provider>
   );
