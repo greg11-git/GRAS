@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DeviceCommandRepository extends JpaRepository<DeviceCommand, Long> {
+    List<DeviceCommand> findAllByRoom_Id(Long roomId);
+    Optional<DeviceCommand> findByIdAndRoom_Id(Long id, Long roomId);
     Optional<DeviceCommand> findByCommandId(String commandId);
 
     @EntityGraph(attributePaths = {"device", "session"})

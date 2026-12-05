@@ -11,6 +11,13 @@ public class DeviceCommand {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
+
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
+
     @Column(name = "command_id", unique = true, length = 50)
     private String commandId;
 

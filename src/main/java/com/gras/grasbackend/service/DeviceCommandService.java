@@ -11,6 +11,8 @@ import com.gras.grasbackend.repository.DeviceCommandRepository;
 import com.gras.grasbackend.repository.DeviceRepository;
 import com.gras.grasbackend.repository.PosteRepository;
 import com.gras.grasbackend.repository.SessionRepository;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.RoomPermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,26 +31,31 @@ public class DeviceCommandService {
     private final PosteRepository posteRepository;
     private final SessionRepository sessionRepository;
     private final ObjectMapper objectMapper;
+    private final RoomAccessService roomAccess;
 
     public DeviceCommandService(
             DeviceCommandRepository repository,
             DeviceRepository deviceRepository,
             PosteRepository posteRepository,
             SessionRepository sessionRepository,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            RoomAccessService roomAccess) {
         this.repository = repository;
         this.deviceRepository = deviceRepository;
         this.posteRepository = posteRepository;
         this.sessionRepository = sessionRepository;
         this.objectMapper = objectMapper;
+        this.roomAccess = roomAccess;
     }
 
-    public List<DeviceCommand> getAllCommands() {
-        return repository.findAll();
+    public List<DeviceCommand> getAllCommands(Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_DEVICES);
+        return repository.findAllByRoom_Id(roomId);
     }
 
-    public Optional<DeviceCommand> getCommandById(Long id) {
-        return repository.findById(id);
+    public Optional<DeviceCommand> getCommandById(Long id, Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_DEVICES);
+        return repository.findByIdAndRoom_Id(id, roomId);
     }
 
     public List<DeviceCommand> getDispatchableCommands(LocalDateTime retrySentBefore) {
@@ -121,7 +128,8 @@ public class DeviceCommandService {
         return true;
     }
 
-    public DeviceCommand createCommand(DeviceCommand command) {
+    public DeviceCommand createCommand(DeviceCommand command, Long roomId, String email) {
+        var room = roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_DEVICES);
         command.setId(null);
         if (command.getCommandType() == null || command.getCommandType().isBlank()) {
             throw new IllegalArgumentException("Le type de commande est obligatoire");
@@ -133,19 +141,20 @@ public class DeviceCommandService {
                 || command.getDevice().getId() <= 0) {
             throw new IllegalArgumentException("Un appareil valide est obligatoire");
         }
-        command.setDevice(deviceRepository.findById(command.getDevice().getId())
+        command.setDevice(deviceRepository.findByIdAndRoom_Id(command.getDevice().getId(), roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appareil introuvable")));
         if (command.getPoste() != null) {
-            command.setPoste(resolvePoste(command.getPoste()));
+            command.setPoste(resolvePoste(command.getPoste(), roomId));
         }
         if (command.getSession() != null) {
             Long sessionId = command.getSession().getId();
             if (sessionId == null) {
                 throw new IllegalArgumentException("Un identifiant de session est obligatoire");
             }
-            command.setSession(sessionRepository.findById(sessionId)
+            command.setSession(sessionRepository.findByIdAndRoom_Id(sessionId, roomId)
                     .orElseThrow(() -> new ResourceNotFoundException("Session introuvable")));
         }
+        command.setRoom(room);
         command.setCommandId(UUID.randomUUID().toString());
         command.setStatus("EN_ATTENTE");
         command.setSentAt(null);
@@ -175,8 +184,13 @@ public class DeviceCommandService {
         if (device.isEmpty()) {
             return false;
         }
+        if (session.getRoom() == null || device.get().getRoom() == null
+                || !session.getRoom().getId().equals(device.get().getRoom().getId())) {
+            return false;
+        }
 
         DeviceCommand command = new DeviceCommand();
+        command.setRoom(session.getRoom());
         command.setCommandId(UUID.randomUUID().toString());
         command.setDevice(device.get());
         command.setPoste(session.getPoste());
@@ -192,15 +206,18 @@ public class DeviceCommandService {
         return true;
     }
 
-    public void deleteCommand(Long id) {
-        repository.deleteById(id);
+    public void deleteCommand(Long id, Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_DEVICES);
+        DeviceCommand command = repository.findByIdAndRoom_Id(id, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Commande introuvable"));
+        repository.delete(command);
     }
 
-    private Poste resolvePoste(Poste requestedPoste) {
+    private Poste resolvePoste(Poste requestedPoste, Long roomId) {
         if (requestedPoste.getId() == null) {
             throw new IllegalArgumentException("Un poste valide est obligatoire");
         }
-        return posteRepository.findById(requestedPoste.getId())
+        return posteRepository.findByIdAndRoom_Id(requestedPoste.getId(), roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Poste introuvable"));
     }
 }
