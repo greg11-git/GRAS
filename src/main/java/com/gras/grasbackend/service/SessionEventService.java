@@ -3,6 +3,7 @@ package com.gras.grasbackend.service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import com.gras.grasbackend.entity.SessionEvent;
+import com.gras.grasbackend.entity.Session;
 import com.gras.grasbackend.repository.SessionEventRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.security.core.Authentication;
@@ -24,9 +25,14 @@ public class SessionEventService {
         this.objectMapper = objectMapper;
     }
 
-    public SessionEvent record(Long sessionId, String eventType, Map<String, ?> details) {
+    public SessionEvent record(Session session, String eventType, Map<String, ?> details) {
+        if (session == null || session.getId() == null || session.getRoom() == null
+                || session.getRoom().getId() == null) {
+            throw new IllegalArgumentException("Une session rattachée à une salle est obligatoire");
+        }
         SessionEvent event = new SessionEvent();
-        event.setSessionId(sessionId);
+        event.setSessionId(session.getId());
+        event.setRoomId(session.getRoom().getId());
         event.setEventType(eventType);
         event.setEventTime(LocalDateTime.now());
         Map<String, Object> eventDetails = new LinkedHashMap<>();
@@ -46,7 +52,7 @@ public class SessionEventService {
         return repository.save(event);
     }
 
-    public List<SessionEvent> getBySessionId(Long sessionId) {
-        return repository.findBySessionIdOrderByEventTimeAsc(sessionId);
+    public List<SessionEvent> getBySessionId(Long sessionId, Long roomId) {
+        return repository.findByRoomIdAndSessionIdOrderByEventTimeAsc(roomId, sessionId);
     }
 }

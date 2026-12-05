@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface SessionEventRepository extends JpaRepository<SessionEvent, Long> {
 
-    List<SessionEvent> findBySessionIdOrderByEventTimeAsc(Long sessionId);
+    List<SessionEvent> findByRoomIdAndSessionIdOrderByEventTimeAsc(Long roomId, Long sessionId);
 }

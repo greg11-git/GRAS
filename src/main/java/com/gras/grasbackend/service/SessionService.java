@@ -102,7 +102,7 @@ public class SessionService {
         session.setCreatedAt(now);
         session.setUpdatedAt(now);
         Session saved = sessionRepository.save(session);
-        sessionEventService.record(saved.getId(), "CREATED", Map.of("status", WAITING));
+        sessionEventService.record(saved, "CREATED", Map.of("status", WAITING));
         return saved;
     }
 
@@ -151,7 +151,7 @@ public class SessionService {
         Session saved = sessionRepository.save(session);
         boolean commandQueued = deviceCommandService.enqueueForSession(
                 saved, "START", Map.of("sessionId", saved.getId(), "remainingSeconds", initialSeconds));
-        sessionEventService.record(saved.getId(), "START", Map.of(
+        sessionEventService.record(saved, "START", Map.of(
                 "remainingSeconds", initialSeconds,
                 "deviceCommandQueued", commandQueued));
         return saved;
@@ -178,7 +178,7 @@ public class SessionService {
         Session saved = sessionRepository.save(session);
         boolean commandQueued = deviceCommandService.enqueueForSession(
                 saved, "PAUSE", Map.of("sessionId", saved.getId(), "remainingSeconds", remaining));
-        sessionEventService.record(saved.getId(), "PAUSE", Map.of(
+        sessionEventService.record(saved, "PAUSE", Map.of(
                 "remainingSeconds", remaining,
                 "deviceCommandQueued", commandQueued));
         return saved;
@@ -205,7 +205,7 @@ public class SessionService {
         Session saved = sessionRepository.save(session);
         boolean commandQueued = deviceCommandService.enqueueForSession(
                 saved, "RESUME", Map.of("sessionId", saved.getId(), "remainingSeconds", remaining));
-        sessionEventService.record(saved.getId(), "RESUME", Map.of(
+        sessionEventService.record(saved, "RESUME", Map.of(
                 "remainingSeconds", remaining,
                 "deviceCommandQueued", commandQueued));
         return saved;
@@ -252,7 +252,7 @@ public class SessionService {
                 "minutesAdded", minutes,
                 "remainingSeconds", newRemaining));
         details.put("deviceCommandQueued", commandQueued);
-        sessionEventService.record(saved.getId(), "ADD_TIME", details);
+        sessionEventService.record(saved, "ADD_TIME", details);
         return saved;
     }
 
@@ -314,7 +314,7 @@ public class SessionService {
         Map<String, Object> details = new HashMap<>();
         details.put("remainingSeconds", remaining);
         details.put("stopCommandQueued", stopCommandQueued);
-        sessionEventService.record(saved.getId(), eventType, details);
+        sessionEventService.record(saved, eventType, details);
         return saved;
     }
 

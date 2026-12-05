@@ -43,7 +43,7 @@ public class SessionController {
         if (sessionService.getSessionById(id, roomId, authentication.getName()).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(sessionEventService.getBySessionId(id));
+        return ResponseEntity.ok(sessionEventService.getBySessionId(id, roomId));
     }
 
     @PostMapping
