@@ -44,6 +44,10 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [newRoomName, setNewRoomName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -58,7 +62,26 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Chargement impossible.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [token, page]);
+  }, [token, page, refreshKey]);
+
+  async function createRoom(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    setCreateError('');
+    try {
+      await apiRequest<RoomListing>('/platform/rooms', {
+        token, method: 'POST', body: { name: newRoomName.trim() },
+      });
+      setNewRoomName('');
+      setPage(0);
+      setRefreshKey(value => value + 1);
+    } catch (cause) {
+      setCreateError(cause instanceof Error ? cause.message : 'Création impossible.');
+    } finally {
+      setCreating(false);
+    }
+  }
 
   return <div className="platform-shell">
     <header className="platform-topbar"><span className="platform-brand"><span className="brand-mark"><Icon name="spark" size={18} /></span> GRAS <small>PLATEFORME</small></span><div>{onRoomSpace && <button className="button button-secondary" onClick={onRoomSpace}>Mon espace salle</button>}<button className="button button-secondary" onClick={onLogout}>Se déconnecter</button></div></header>
@@ -74,8 +97,14 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
         </div>
         <section className="panel platform-finance"><div><span className="eyebrow">ACTIVITÉ DES SALLES</span><h2>Recettes déclarées</h2><p>Encaissements de sessions enregistrés par les salles. Ce montant n’est pas le revenu des abonnements GRAS.</p></div><strong>{new Intl.NumberFormat('fr-CM', { style: 'currency', currency: 'XAF', maximumFractionDigits: 0 }).format(summary?.declaredRoomReceipts ?? 0)}</strong></section>
         <section className="panel table-panel"><div className="table-panel-heading"><div className="panel-heading"><div><span className="eyebrow">CLIENTS</span><h2>Salles</h2></div></div></div>
+          <form className="platform-room-form" onSubmit={event => void createRoom(event)}>
+            <label htmlFor="new-room-name">Nouvelle salle</label>
+            <div><input id="new-room-name" value={newRoomName} onChange={event => setNewRoomName(event.target.value)} placeholder="Nom de la salle" maxLength={120} required /><button className="button button-primary" type="submit" disabled={creating}>{creating ? 'Création…' : 'Créer la salle'}</button></div>
+            <small>La salle reste en attente jusqu’à l’attribution d’un propriétaire.</small>
+            {createError && <p role="alert" className="form-error">{createError}</p>}
+          </form>
           {rooms.length === 0 ? <EmptyState title="Aucune salle enregistrée" detail="Les nouvelles salles apparaîtront ici après leur création et invitation." /> :
-            <div className="table-wrap"><table><thead><tr><th>SALLE</th><th>PROPRIÉTAIRE</th><th>STATUT</th><th>INSCRIPTION</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id}><td><span className="table-main">{room.name}</span><span className="table-sub">#{room.id}</span></td><td>{room.ownerName || 'À attribuer'}<span className="table-sub">{room.ownerEmail || ''}</span></td><td>{room.status === 'ACTIVE' ? 'Active' : room.status === 'SUSPENDED' ? 'Suspendue' : room.status}</td><td>{formatDate(room.createdAt, { dateStyle: 'medium' })}</td></tr>)}</tbody></table></div>}
+            <div className="table-wrap"><table><thead><tr><th>SALLE</th><th>PROPRIÉTAIRE</th><th>STATUT</th><th>INSCRIPTION</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id}><td><span className="table-main">{room.name}</span><span className="table-sub">#{room.id}</span></td><td>{room.ownerName || 'À attribuer'}<span className="table-sub">{room.ownerEmail || ''}</span></td><td>{room.status === 'ACTIVE' ? 'Active' : room.status === 'SUSPENDED' ? 'Suspendue' : room.status === 'PENDING' ? 'En attente' : room.status}</td><td>{formatDate(room.createdAt, { dateStyle: 'medium' })}</td></tr>)}</tbody></table></div>}
           {totalPages > 1 && <div className="platform-pagination"><button className="button button-secondary" disabled={page === 0} onClick={() => setPage(value => value - 1)}>Précédent</button><span>Page {page + 1} sur {totalPages}</span><button className="button button-secondary" disabled={page >= totalPages - 1} onClick={() => setPage(value => value + 1)}>Suivant</button></div>}
         </section>
         <section className="panel table-panel"><div className="table-panel-heading"><div className="panel-heading"><div><span className="eyebrow">TRAÇABILITÉ</span><h2>Actions récentes</h2><p>Les 100 dernières opérations sensibles enregistrées.</p></div></div></div>
