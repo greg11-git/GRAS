@@ -21,6 +21,16 @@ type RoomListing = {
   ownerEmail: string | null;
 };
 
+type AuditEvent = {
+  id: number;
+  actorEmail: string;
+  roomId: number | null;
+  action: string;
+  targetType: string;
+  targetId: number;
+  occurredAt: string;
+};
+
 export function PlatformPage({ token, onRoomSpace, onLogout }: {
   token: string;
   onRoomSpace?: () => void;
@@ -28,6 +38,7 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
 }) {
   const [summary, setSummary] = useState<PlatformSummary | null>(null);
   const [rooms, setRooms] = useState<RoomListing[]>([]);
+  const [events, setEvents] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -36,8 +47,9 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
     Promise.all([
       apiRequest<PlatformSummary>('/platform/summary', { token }),
       apiRequest<RoomListing[]>('/platform/rooms', { token }),
-    ]).then(([nextSummary, nextRooms]) => {
-      if (active) { setSummary(nextSummary); setRooms(nextRooms); }
+      apiRequest<AuditEvent[]>('/audit/platform', { token }),
+    ]).then(([nextSummary, nextRooms, nextEvents]) => {
+      if (active) { setSummary(nextSummary); setRooms(nextRooms); setEvents(nextEvents); }
     }).catch(cause => { if (active) setError(cause instanceof Error ? cause.message : 'Chargement impossible.'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -59,6 +71,10 @@ export function PlatformPage({ token, onRoomSpace, onLogout }: {
         <section className="panel table-panel"><div className="table-panel-heading"><div className="panel-heading"><div><span className="eyebrow">CLIENTS</span><h2>Salles</h2></div></div></div>
           {rooms.length === 0 ? <EmptyState title="Aucune salle enregistrée" detail="Les nouvelles salles apparaîtront ici après leur création et invitation." /> :
             <div className="table-wrap"><table><thead><tr><th>SALLE</th><th>PROPRIÉTAIRE</th><th>STATUT</th><th>INSCRIPTION</th></tr></thead><tbody>{rooms.map(room => <tr key={room.id}><td><span className="table-main">{room.name}</span><span className="table-sub">#{room.id}</span></td><td>{room.ownerName || 'À attribuer'}<span className="table-sub">{room.ownerEmail || ''}</span></td><td>{room.status === 'ACTIVE' ? 'Active' : room.status === 'SUSPENDED' ? 'Suspendue' : room.status}</td><td>{formatDate(room.createdAt, { dateStyle: 'medium' })}</td></tr>)}</tbody></table></div>}
+        </section>
+        <section className="panel table-panel"><div className="table-panel-heading"><div className="panel-heading"><div><span className="eyebrow">TRAÇABILITÉ</span><h2>Actions récentes</h2><p>Les 100 dernières opérations sensibles enregistrées.</p></div></div></div>
+          {events.length === 0 ? <EmptyState title="Aucune action enregistrée" detail="Les modifications de permissions et les encaissements déclarés apparaîtront ici." /> :
+            <div className="table-wrap"><table><thead><tr><th>ACTION</th><th>AUTEUR</th><th>SALLE</th><th>DATE</th></tr></thead><tbody>{events.map(event => <tr key={event.id}><td><span className="table-main">{event.action === 'TEAM_ACCESS_UPDATED' ? 'Accès d’un membre modifié' : event.action === 'TEAM_ACCESS_DEACTIVATED' ? 'Accès d’un membre désactivé' : event.action === 'ROOM_PAYMENT_RECORDED' ? 'Encaissement déclaré' : event.action}</span><span className="table-sub">{event.targetType} #{event.targetId}</span></td><td>{event.actorEmail}</td><td>{event.roomId ?? 'Plateforme'}</td><td>{formatDate(event.occurredAt, { dateStyle: 'medium', timeStyle: 'short' })}</td></tr>)}</tbody></table></div>}
         </section>
       </>}
     </main>

@@ -5,6 +5,7 @@ import com.gras.grasbackend.entity.RoomMembership;
 import com.gras.grasbackend.entity.User;
 import com.gras.grasbackend.repository.RoomMembershipRepository;
 import com.gras.grasbackend.service.RoomTeamService;
+import com.gras.grasbackend.service.AuditLogService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
@@ -19,7 +20,8 @@ import static org.mockito.Mockito.*;
 class RoomTeamIsolationTest {
     private final RoomMembershipRepository memberships = mock(RoomMembershipRepository.class);
     private final RoomAccessService access = mock(RoomAccessService.class);
-    private final RoomTeamService team = new RoomTeamService(memberships, access);
+    private final AuditLogService audit = mock(AuditLogService.class);
+    private final RoomTeamService team = new RoomTeamService(memberships, access, audit);
 
     @Test
     void listsOnlyMembersOfAuthorizedRoom() {
@@ -73,5 +75,27 @@ class RoomTeamIsolationTest {
                 "owner@example.test", 7L, 12L,
                 new RoomTeamService.TeamUpdate("MANAGER", true, Set.of(RoomPermission.READ_FINANCES))));
         verify(memberships, never()).save(any());
+    }
+
+    @Test
+    void permissionChangeLeavesAnAuditRecord() {
+        Room room = new Room();
+        room.setId(7L);
+        User member = new User();
+        member.setEmail("staff@example.test");
+        member.setId(3L);
+        RoomMembership membership = new RoomMembership();
+        membership.setId(12L);
+        membership.setRoom(room);
+        membership.setUser(member);
+        membership.setRole("EMPLOYEE");
+        when(memberships.findByIdAndRoom_Id(12L, 7L)).thenReturn(Optional.of(membership));
+        when(memberships.save(membership)).thenReturn(membership);
+
+        team.update("owner@example.test", 7L, 12L,
+                new RoomTeamService.TeamUpdate("MANAGER", true, Set.of(RoomPermission.READ_SESSIONS)));
+
+        verify(audit).record(eq("owner@example.test"), eq(7L), eq("TEAM_ACCESS_UPDATED"),
+                eq("ROOM_MEMBERSHIP"), eq(12L), anyString(), anyString());
     }
 }

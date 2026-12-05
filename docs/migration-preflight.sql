@@ -10,7 +10,8 @@ WHERE table_schema = DATABASE()
   AND table_name IN (
     'users', 'roles', 'postes', 'tarifs', 'poste_tarifs', 'sessions',
     'sessions_events', 'devices', 'device_commands', 'transactions',
-    'rooms', 'room_memberships', 'room_membership_permissions', 'platform_admins'
+    'rooms', 'room_memberships', 'room_membership_permissions',
+    'platform_admins', 'audit_events'
   )
 ORDER BY table_name, ordinal_position;
 

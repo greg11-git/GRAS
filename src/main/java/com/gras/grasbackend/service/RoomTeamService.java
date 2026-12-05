@@ -15,10 +15,13 @@ import java.util.Set;
 public class RoomTeamService {
     private final RoomMembershipRepository memberships;
     private final RoomAccessService access;
+    private final AuditLogService audit;
 
-    public RoomTeamService(RoomMembershipRepository memberships, RoomAccessService access) {
+    public RoomTeamService(RoomMembershipRepository memberships, RoomAccessService access,
+                           AuditLogService audit) {
         this.memberships = memberships;
         this.access = access;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -48,10 +51,14 @@ public class RoomTeamService {
                 || update.permissions().contains(RoomPermission.MANAGE_USERS)) {
             throw new IllegalArgumentException("Les finances et les comptes sont réservés au propriétaire");
         }
+        String before = describe(member);
         member.setRole(update.role());
         member.setActive(update.active());
         member.setPermissions(update.permissions());
-        return toResponse(memberships.save(member));
+        RoomMembership saved = memberships.save(member);
+        audit.record(email, roomId, "TEAM_ACCESS_UPDATED", "ROOM_MEMBERSHIP",
+                member.getId(), before, describe(saved));
+        return toResponse(saved);
     }
 
     @Transactional
@@ -61,8 +68,11 @@ public class RoomTeamService {
         if ("OWNER".equals(member.getRole()) || member.getUser().getEmail().equalsIgnoreCase(email)) {
             throw new AccessDeniedException("Le compte propriétaire ne peut pas être désactivé ici");
         }
+        String before = describe(member);
         member.setActive(false);
         memberships.save(member);
+        audit.record(email, roomId, "TEAM_ACCESS_DEACTIVATED", "ROOM_MEMBERSHIP",
+                member.getId(), before, describe(member));
     }
 
     private RoomMembership findMember(Long roomId, Long membershipId) {
@@ -74,6 +84,11 @@ public class RoomTeamService {
         return new TeamMember(member.getId(), member.getUser().getId(), member.getUser().getNom(),
                 member.getUser().getEmail(), member.getRole(), member.isActive(),
                 Set.copyOf(member.getPermissions()));
+    }
+
+    private static String describe(RoomMembership member) {
+        return member.getRole() + ";active=" + member.isActive() + ";permissions="
+                + member.getPermissions().stream().map(Enum::name).sorted().toList();
     }
 
     public record TeamMember(Long id, Long userId, String name, String email, String role,

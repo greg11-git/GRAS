@@ -24,16 +24,18 @@ public class PaymentTransactionService {
     private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final RoomAccessService roomAccess;
+    private final AuditLogService audit;
 
     public PaymentTransactionService(
             PaymentTransactionRepository transactionRepository,
             SessionRepository sessionRepository,
             UserRepository userRepository,
-            RoomAccessService roomAccess) {
+            RoomAccessService roomAccess, AuditLogService audit) {
         this.transactionRepository = transactionRepository;
         this.sessionRepository = sessionRepository;
         this.userRepository = userRepository;
         this.roomAccess = roomAccess;
+        this.audit = audit;
     }
 
     public List<PaymentTransaction> getAll(Long roomId, String actorEmail) {
@@ -80,6 +82,10 @@ public class PaymentTransactionService {
                     .orElseThrow(() -> new IllegalStateException("Utilisateur connecté introuvable"));
             transaction.setCreatedBy(actor);
         }
-        return transactionRepository.save(transaction);
+        PaymentTransaction saved = transactionRepository.save(transaction);
+        audit.record(actorEmail, roomId, "ROOM_PAYMENT_RECORDED", "PAYMENT_TRANSACTION",
+                saved.getId(), "paid=" + alreadyPaid, "paid=" + alreadyPaid.add(request.montant())
+                        + ";mode=" + transaction.getModePaiement());
+        return saved;
     }
 }

@@ -7,6 +7,7 @@ import com.gras.grasbackend.repository.UserRepository;
 import com.gras.grasbackend.security.RoomAccessService;
 import com.gras.grasbackend.security.RoomPermission;
 import com.gras.grasbackend.service.PaymentTransactionService;
+import com.gras.grasbackend.service.AuditLogService;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -17,6 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.any;
 
 class PaymentRoomIsolationTest {
@@ -24,7 +26,8 @@ class PaymentRoomIsolationTest {
     private final SessionRepository sessions = mock(SessionRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final RoomAccessService access = mock(RoomAccessService.class);
-    private final PaymentTransactionService service = new PaymentTransactionService(payments, sessions, users, access);
+    private final AuditLogService audit = mock(AuditLogService.class);
+    private final PaymentTransactionService service = new PaymentTransactionService(payments, sessions, users, access, audit);
 
     @Test
     void paymentCannotTargetAnotherRoomsSessionId() {
@@ -37,5 +40,6 @@ class PaymentRoomIsolationTest {
         verify(access).requirePermission("owner@example.test", 4L, RoomPermission.RECORD_PAYMENTS);
         verify(sessions).findByIdAndRoom_IdForUpdate(23L, 4L);
         verify(payments, never()).save(any());
+        verifyNoInteractions(audit);
     }
 }

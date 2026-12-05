@@ -34,6 +34,9 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
 - Les recettes des salles sont aujourd'hui des déclarations manuelles. Les
   dépenses, marges et commissions n'existent pas et ne doivent pas être
   affichées comme des sommes vérifiées avant leur implémentation.
+- Le lancement au Cameroun doit prendre en charge MTN MoMo et Orange Money.
+  Le prix mensuel n'est pas encore fixé : aucune souscription payante n'est
+  activée avant la décision tarifaire et l'activation d'un compte marchand.
 
 ## Modules et ordre de construction
 
