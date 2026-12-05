@@ -3,6 +3,8 @@ package com.gras.grasbackend.service;
 import com.gras.grasbackend.entity.Tarif;
 import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.TarifRepository;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.RoomPermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,23 +16,28 @@ import java.util.Optional;
 public class TarifService {
 
     private final TarifRepository repository;
+    private final RoomAccessService roomAccess;
 
-    public TarifService(TarifRepository repository) {
+    public TarifService(TarifRepository repository, RoomAccessService roomAccess) {
         this.repository = repository;
+        this.roomAccess = roomAccess;
     }
 
-    public List<Tarif> getAllTarifs() {
-        return repository.findAll();
+    public List<Tarif> getAllTarifs(Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.READ_TARIFS);
+        return repository.findAllByRoom_Id(roomId);
     }
 
-    public Optional<Tarif> getTarifById(Long id) {
-        return repository.findById(id);
+    public Optional<Tarif> getTarifById(Long id, Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.READ_TARIFS);
+        return repository.findByIdAndRoom_Id(id, roomId);
     }
 
     @Transactional
-    public Tarif createTarif(Tarif tarif) {
+    public Tarif createTarif(Tarif tarif, Long roomId, String email) {
         validate(tarif);
         tarif.setId(null);
+        tarif.setRoom(roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_TARIFS));
         tarif.setCreatedAt(LocalDateTime.now());
         tarif.setUpdatedAt(LocalDateTime.now());
         if (tarif.getActif() == null) {
@@ -40,9 +47,10 @@ public class TarifService {
     }
 
     @Transactional
-    public Tarif updateTarif(Long id, Tarif changes) {
+    public Tarif updateTarif(Long id, Tarif changes, Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_TARIFS);
         validate(changes);
-        Tarif tarif = repository.findById(id)
+        Tarif tarif = repository.findByIdAndRoom_Id(id, roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable"));
         tarif.setNom(changes.getNom());
         tarif.setDureeMinutes(changes.getDureeMinutes());
@@ -52,8 +60,11 @@ public class TarifService {
         return repository.save(tarif);
     }
 
-    public void deleteTarif(Long id) {
-        repository.deleteById(id);
+    public void deleteTarif(Long id, Long roomId, String email) {
+        roomAccess.requirePermission(email, roomId, RoomPermission.MANAGE_TARIFS);
+        Tarif tarif = repository.findByIdAndRoom_Id(id, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable"));
+        repository.delete(tarif);
     }
 
     private void validate(Tarif tarif) {
