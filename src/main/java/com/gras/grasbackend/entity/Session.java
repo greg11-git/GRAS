@@ -13,6 +13,13 @@ public class Session {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
+
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
+
     @ManyToOne
     @JoinColumn(name = "poste_id")
     private Poste poste;

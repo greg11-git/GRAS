@@ -21,5 +21,6 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
 
     boolean existsByPoste_IdAndStatutIn(Long posteId, Collection<String> statuses);
 
-    long countByStatutIn(Collection<String> statuts);
+    long countByRoom_IdAndStatutIn(Long roomId, Collection<String> statuts);
+    long countByRoom_Id(Long roomId);
 }

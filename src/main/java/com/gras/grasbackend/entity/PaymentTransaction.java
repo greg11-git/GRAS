@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import com.gras.grasbackend.entity.Room;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,6 +21,13 @@ public class PaymentTransaction {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "room_id", nullable = false)
+    private Room room;
+
+    public Room getRoom() { return room; }
+    public void setRoom(Room room) { this.room = room; }
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "session_id")
