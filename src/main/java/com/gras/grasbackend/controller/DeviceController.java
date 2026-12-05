@@ -4,13 +4,12 @@ import com.gras.grasbackend.entity.Device;
 import com.gras.grasbackend.service.DeviceService;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/devices")
-@PreAuthorize("hasRole('ADMIN')")
 public class DeviceController {
     private final DeviceService deviceService;
 
@@ -19,31 +18,36 @@ public class DeviceController {
     }
 
     @GetMapping
-    public ResponseEntity<List<Device>>getAllDevices(){
-        return ResponseEntity.ok(deviceService.getAllDevices());
+    public ResponseEntity<List<Device>>getAllDevices(@RequestHeader("X-GRAS-Room-ID") Long roomId,
+            Authentication authentication){
+        return ResponseEntity.ok(deviceService.getAllDevices(roomId, authentication.getName()));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Device>getDeviceById(@PathVariable Long id){
+    public ResponseEntity<Device>getDeviceById(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication){
 
-        return deviceService.getDeviceById(id)
+        return deviceService.getDeviceById(id, roomId, authentication.getName())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping
-    public ResponseEntity<Device>createDevice(@RequestBody Device device){
-        return ResponseEntity.ok(deviceService.createDevice(device));
+    public ResponseEntity<Device>createDevice(@RequestBody Device device,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication){
+        return ResponseEntity.ok(deviceService.createDevice(device, roomId, authentication.getName()));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Device> updateDevice(@PathVariable Long id, @RequestBody Device device) {
-        return ResponseEntity.ok(deviceService.updateDevice(id, device));
+    public ResponseEntity<Device> updateDevice(@PathVariable Long id, @RequestBody Device device,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
+        return ResponseEntity.ok(deviceService.updateDevice(id, device, roomId, authentication.getName()));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void>deleteDevice(@PathVariable Long id){
-        deviceService.deleteDevice(id);
+    public ResponseEntity<Void>deleteDevice(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication){
+        deviceService.deleteDevice(id, roomId, authentication.getName());
 
         return ResponseEntity.noContent().build();
     }
