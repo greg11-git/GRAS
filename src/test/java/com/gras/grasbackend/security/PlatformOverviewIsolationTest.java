@@ -8,6 +8,9 @@ import com.gras.grasbackend.repository.SessionRepository;
 import com.gras.grasbackend.service.PlatformOverviewService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -33,10 +36,8 @@ class PlatformOverviewIsolationTest {
 
     @Test
     void platformRevenueIsNotFabricatedFromRoomTakings() {
-        Room active = new Room();
-        active.setId(7L);
-        active.setStatus("ACTIVE");
-        when(rooms.findAll()).thenReturn(List.of(active));
+        when(rooms.count()).thenReturn(1L);
+        when(rooms.countByStatus("ACTIVE")).thenReturn(1L);
         when(sessions.count()).thenReturn(9L);
         when(payments.sumAllPaid()).thenReturn(new BigDecimal("12500"));
 
@@ -45,5 +46,25 @@ class PlatformOverviewIsolationTest {
         assertEquals(1, summary.activeRooms());
         assertEquals(9, summary.totalSessions());
         assertEquals(new BigDecimal("12500"), summary.declaredRoomReceipts());
+        verify(rooms, never()).findAll();
+    }
+
+    @Test
+    void roomListingIsLimitedToRequestedPage() {
+        Room room = new Room();
+        room.setId(7L);
+        room.setName("Salle A");
+        when(rooms.findAll(any(Pageable.class))).thenReturn(new PageImpl<>(List.of(room)));
+        when(memberships.findAllByRoom_IdInAndRole(List.of(7L), "OWNER")).thenReturn(List.of());
+
+        var result = overview.listRooms("platform@example.test", 0);
+
+        assertEquals(1, result.items().size());
+        assertEquals("Salle A", result.items().get(0).name());
+        ArgumentCaptor<Pageable> pageRequest = ArgumentCaptor.forClass(Pageable.class);
+        verify(rooms).findAll(pageRequest.capture());
+        assertEquals(50, pageRequest.getValue().getPageSize());
+        assertEquals(0, pageRequest.getValue().getPageNumber());
+        verify(rooms, never()).findAll();
     }
 }

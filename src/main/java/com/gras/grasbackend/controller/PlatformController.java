@@ -2,11 +2,12 @@ package com.gras.grasbackend.controller;
 
 import com.gras.grasbackend.service.PlatformOverviewService;
 import com.gras.grasbackend.service.PlatformOverviewService.PlatformSummary;
-import com.gras.grasbackend.service.PlatformOverviewService.RoomListing;
+import com.gras.grasbackend.service.PlatformOverviewService.RoomPage;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.List;
 
@@ -25,7 +26,7 @@ public class PlatformController {
     }
 
     @GetMapping("/rooms")
-    public List<RoomListing> rooms(Authentication authentication) {
-        return overview.listRooms(authentication.getName());
+    public RoomPage rooms(Authentication authentication, @RequestParam(defaultValue = "0") int page) {
+        return overview.listRooms(authentication.getName(), page);
     }
 }
