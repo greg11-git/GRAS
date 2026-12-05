@@ -16,6 +16,8 @@ services:
         sync: false
       - key: GRAS_DB_PASSWORD
         sync: false
+      - key: GRAS_DDL_AUTO
+        value: validate
       - key: GRAS_JWT_SECRET
         generateValue: true
       - key: GRAS_BOOTSTRAP_TOKEN

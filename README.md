@@ -1,6 +1,12 @@
-# GRAS Backend
+# GRAS
 
-Backend REST de gestion des postes, tarifs et sessions de jeu. Il utilise Java 17, Spring Boot, Spring Data JPA et MySQL.
+Application de gestion des postes, tarifs et sessions de jeu, avec un frontend React et une API Java 17 / Spring Boot.
+
+## Application en ligne
+
+**[Ouvrir GRAS](https://gras-gestion.netlify.app/)**
+
+Le dépôt GitHub contient le code source et déclenche les déploiements. Le site est hébergé sur Netlify, l'API sur Render et la base compatible MySQL sur TiDB Cloud. GitHub seul n'exécute pas l'API ni la base de données.
 
 ## Configuration locale
 
@@ -42,13 +48,13 @@ npm run dev
 
 Ouvrez ensuite `http://127.0.0.1:5174`. Vite relaie `/api` vers le backend local sur 8081. Ces ports évitent le conflit avec une autre application locale sur 8080 et 5173. La configuration des devises et des déploiements distants est décrite dans [frontend/README.md](frontend/README.md).
 
-Le frontend statique est publié par GitHub Pages à `https://greg11-git.github.io/GRAS/`. Pour le relier à un backend public, définissez la variable GitHub Actions `GRAS_API_BASE_URL` avec une adresse HTTPS terminant par `/api`, puis relancez le workflow « Publish frontend ». Cette variable est intégrée au JavaScript public : elle doit contenir une URL, jamais un secret. GitHub Pages n'héberge ni l'API Java ni MySQL.
+La version en ligne complète utilise l'adresse Netlify indiquée plus haut. GitHub Pages publie aussi une copie statique du frontend ; elle ne remplace pas l'application connectée à l'API.
 
 ## Démonstration en ligne
 
 Le dépôt fournit un `Dockerfile` pour l'API Spring Boot, un `render.yaml` pour un service Render de formule gratuite et un `netlify.toml` pour le frontend. L'API peut utiliser TiDB Cloud Starter en mode compatible MySQL. Render doit recevoir `GRAS_DB_URL`, `GRAS_DB_USERNAME` et `GRAS_DB_PASSWORD` dans ses variables privées. L'URL JDBC doit viser la base `test` de TiDB sur le port 4000 et imposer `sslMode=VERIFY_IDENTITY`. Ne placez jamais ces valeurs dans Git ou dans une variable `VITE_`.
 
-Le profil `cloud` crée les tables manquantes au premier démarrage (`GRAS_DDL_AUTO=update`) ; après la création initiale, réglez `GRAS_DDL_AUTO=validate` pour que les redéploiements ne modifient plus le schéma. Le profil refuse de démarrer si `GRAS_BOOTSTRAP_TOKEN` contient moins de 32 caractères. Render génère ce code et `GRAS_JWT_SECRET`; le code d'installation est saisi une seule fois dans le formulaire « Créer l'administrateur ». Configurez `GRAS_CORS_ALLOWED_ORIGINS` avec l'origine HTTPS exacte du frontend Netlify, sans chemin final. Netlify doit recevoir `VITE_API_BASE_URL=https://adresse-de-l-api.onrender.com/api` comme variable de build, puis être redéployé.
+Le profil `cloud` a créé les tables au premier démarrage. `GRAS_DDL_AUTO=validate` vérifie désormais le schéma sans le modifier lors des redéploiements. Le profil refuse de démarrer si `GRAS_BOOTSTRAP_TOKEN` contient moins de 32 caractères. Render génère ce code et `GRAS_JWT_SECRET` ; le code d'installation sert uniquement à créer le premier administrateur. `GRAS_CORS_ALLOWED_ORIGINS` autorise l'origine HTTPS exacte du site Netlify. La variable de build Netlify `VITE_API_BASE_URL` pointe vers l'API Render et ne contient aucun secret.
 
 Ces formules gratuites servent à une démonstration. Render peut arrêter le serveur après une période sans requête, puis mettre environ une minute à le réveiller. TiDB limite les requêtes lorsque le quota gratuit est épuisé. Une disponibilité permanente n'est pas garantie.
 
@@ -62,7 +68,7 @@ Si la table `users` est vide, créez le premier administrateur une seule fois :
 POST /api/auth/bootstrap
 Content-Type: application/json
 
-{"nom":"Administrateur","email":"admin@example.com","password":"une-phrase-secrete-d-au-moins-12-caracteres"}
+{"nom":"Administrateur","email":"admin@example.com","password":"une-phrase-secrete-d-au-moins-12-caracteres","setupToken":"code-d-installation-render-pour-le-cloud"}
 ```
 
 La réponse contient un jeton Bearer. Envoyez-le dans l’en-tête `Authorization` pour utiliser les routes protégées. Si la base contient déjà des utilisateurs, connectez-vous avec `POST /api/auth/login`. Un ancien mot de passe stocké en clair est remplacé par son empreinte BCrypt après une première connexion réussie.
