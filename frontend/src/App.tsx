@@ -15,6 +15,7 @@ import { CommandsPage } from './pages/CommandsPage';
 import { initials } from './lib/format';
 import { ThemeControl } from './components/ThemeControl';
 import { RoomPage } from './pages/RoomPage';
+import { PlatformPage } from './pages/PlatformPage';
 import { LocalPinDialog, type PinMode } from './components/LocalPinDialog';
 import { hasLocalPin, removeLocalPin, setLocalPin, verifyLocalPin } from './lib/localPin';
 import './tailwind.css';
@@ -24,6 +25,7 @@ import './room.css';
 import './story.css';
 
 const pageLabels: Record<AppPage, string> = {
+  platform: 'Plateforme',
   room: 'Ma salle · 3D', dashboard: 'Vue d’ensemble', sessions: 'Sessions', postes: 'Postes', tarifs: 'Tarifs',
   devices: 'Appareils', transactions: 'Transactions', users: 'Équipe & accès', commands: 'Commandes',
 };
@@ -37,6 +39,7 @@ export default function App() {
   const [token, setToken] = useState(() => sessionStorage.getItem('gras.accessToken'));
   const [user, setUser] = useState<UserProfile | null>(null);
   const [rooms, setRooms] = useState<RoomAccess[]>([]);
+  const [platformAdmin, setPlatformAdmin] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [page, setPage] = useState<AppPage>(pageFromHash);
   const [checking, setChecking] = useState(Boolean(token));
@@ -62,11 +65,13 @@ export default function App() {
     Promise.all([
       apiRequest<UserProfile>('/auth/me', { token }),
       apiRequest<RoomAccess[]>('/auth/rooms', { token }),
+      apiRequest<{ platformAdmin: boolean }>('/auth/platform-access', { token }),
     ])
-      .then(([profile, availableRooms]) => {
+      .then(([profile, availableRooms, platformAccess]) => {
         if (!alive) return;
         setUser(profile);
         setRooms(availableRooms);
+        setPlatformAdmin(platformAccess.platformAdmin);
         const savedId = Number(sessionStorage.getItem('gras.roomId'));
         const selected = availableRooms.find(item => item.id === savedId && item.status === 'ACTIVE')
           ?? availableRooms.find(item => item.status === 'ACTIVE');
@@ -79,6 +84,7 @@ export default function App() {
           setToken(null);
           setUser(null);
           setRooms([]);
+          setPlatformAdmin(false);
           setSelectedRoomId(null);
         }
       })
@@ -117,11 +123,11 @@ export default function App() {
     const allowed = page === 'room' ? can('READ_POSTES') : page === 'postes' ? can('READ_POSTES')
       : page === 'tarifs' ? can('READ_TARIFS') : page === 'devices' || page === 'commands' ? can('MANAGE_DEVICES')
       : page === 'users' ? canManageUsers : page === 'transactions' ? canReadPayments : true;
-    if (user && room && !allowed) {
+    if (user && ((page === 'platform' && !platformAdmin) || (room && !allowed))) {
       setPage('dashboard');
       window.location.hash = 'dashboard';
     }
-  }, [room, page, user, canManageUsers, canReadPayments]);
+  }, [room, page, user, canManageUsers, canReadPayments, platformAdmin]);
 
   useEffect(() => {
     if (notice) {
@@ -158,20 +164,23 @@ export default function App() {
       });
       const newToken = auth.accessToken || auth.token;
       if (!newToken) throw new Error('Le serveur n’a pas renvoyé de jeton d’accès.');
-      const [profile, availableRooms] = await Promise.all([
+      const [profile, availableRooms, platformAccess] = await Promise.all([
         apiRequest<UserProfile>('/auth/me', { token: newToken }),
         apiRequest<RoomAccess[]>('/auth/rooms', { token: newToken }),
+        apiRequest<{ platformAdmin: boolean }>('/auth/platform-access', { token: newToken }),
       ]);
       sessionStorage.setItem('gras.accessToken', newToken);
       justAuthenticated.current = true;
       setToken(newToken);
       setUser(profile);
       setRooms(availableRooms);
+      setPlatformAdmin(platformAccess.platformAdmin);
       const initialRoomId = availableRooms.find(item => item.status === 'ACTIVE')?.id ?? null;
       setSelectedRoomId(initialRoomId);
       if (initialRoomId != null) sessionStorage.setItem('gras.roomId', String(initialRoomId));
-      setPage('dashboard');
-      window.location.hash = 'dashboard';
+      const landingPage = platformAccess.platformAdmin && initialRoomId == null ? 'platform' : 'dashboard';
+      setPage(landingPage);
+      window.location.hash = landingPage;
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'La connexion a échoué.');
     } finally {
@@ -186,6 +195,7 @@ export default function App() {
     setToken(null);
     setUser(null);
     setRooms([]);
+    setPlatformAdmin(false);
     setSelectedRoomId(null);
     setAuthError('');
     setPinState('checking');
@@ -260,6 +270,7 @@ export default function App() {
   if (!token || !user) return <LoginPage onSubmit={authenticate} onModeChange={() => setAuthError('')} busy={authBusy} error={authError} />;
   if (pinState === 'checking') return <div className="boot-screen"><span className="spinner" /><p>Ouverture de votre espace…</p></div>;
   if (pinState === 'locked') return <LocalPinDialog mode="unlock" busy={pinBusy} error={pinError} onSubmit={handlePin} onLogout={logout} />;
+  if (platformAdmin && (page === 'platform' || !room)) return <PlatformPage token={token} onRoomSpace={room ? () => navigate('dashboard') : undefined} onLogout={logout} />;
   if (!room) return <main className="boot-screen"><span className="boot-mark"><Icon name="spark" /></span><p>Aucune salle active n’est associée à ce compte.</p><button className="button button-primary" onClick={logout}>Se déconnecter</button></main>;
   if (!context) return null;
 
@@ -290,6 +301,7 @@ export default function App() {
             </select>
           </div>
           <nav className="sidebar-nav" aria-label="Navigation principale">
+            {platformAdmin && <NavItem page="platform" label="Plateforme" icon="dashboard" current={page} navigate={navigate} />}
             <NavItem page="dashboard" label="Vue d’ensemble" icon="dashboard" current={page} navigate={navigate} />
             <NavItem page="sessions" label="Sessions" icon="sessions" current={page} navigate={navigate} />
             <div className="sidebar-section-label sidebar-admin-label">CONFIGURATION</div>

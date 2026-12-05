@@ -28,4 +28,7 @@ public interface PaymentTransactionRepository extends JpaRepository<PaymentTrans
             + "and t.paidAt >= :from and t.paidAt < :to")
     BigDecimal sumPaidBetweenForRoom(@Param("roomId") Long roomId,
             @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    @Query("select coalesce(sum(t.montant), 0) from PaymentTransaction t where t.statut = 'PAYEE'")
+    BigDecimal sumAllPaid();
 }
