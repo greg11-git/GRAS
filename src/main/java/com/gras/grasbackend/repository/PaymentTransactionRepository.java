@@ -12,13 +12,16 @@ import java.util.List;
 public interface PaymentTransactionRepository extends JpaRepository<PaymentTransaction, Long> {
 
     List<PaymentTransaction> findAllBySession_IdOrderByCreatedAtDesc(Long sessionId);
+    List<PaymentTransaction> findAllByRoom_IdOrderByCreatedAtDesc(Long roomId);
+    List<PaymentTransaction> findAllByRoom_IdAndSession_IdOrderByCreatedAtDesc(Long roomId, Long sessionId);
 
     long countByRoom_IdAndStatutAndPaidAtGreaterThanEqualAndPaidAtLessThan(
             Long roomId, String statut, LocalDateTime from, LocalDateTime to);
 
     @Query("select coalesce(sum(t.montant), 0) from PaymentTransaction t "
-            + "where t.session.id = :sessionId and t.statut = 'PAYEE'")
-    BigDecimal sumPaidForSession(@Param("sessionId") Long sessionId);
+            + "where t.room.id = :roomId and t.session.id = :sessionId and t.statut = 'PAYEE'")
+    BigDecimal sumPaidForSessionAndRoom(@Param("sessionId") Long sessionId,
+            @Param("roomId") Long roomId);
 
     @Query("select coalesce(sum(t.montant), 0) from PaymentTransaction t "
             + "where t.room.id = :roomId and t.statut = 'PAYEE' "

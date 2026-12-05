@@ -16,6 +16,12 @@ public interface SessionRepository extends JpaRepository<Session, Long> {
     @Query("select s from Session s where s.id = :id")
     Optional<Session> findByIdForUpdate(@Param("id") Long id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Session s where s.id = :id and s.room.id = :roomId")
+    Optional<Session> findByIdAndRoom_IdForUpdate(@Param("id") Long id, @Param("roomId") Long roomId);
+
+    Optional<Session> findByIdAndRoom_Id(Long id, Long roomId);
+
     @Query("select s.id from Session s where s.statut = :status")
     List<Long> findIdsByStatut(@Param("status") String status);
 

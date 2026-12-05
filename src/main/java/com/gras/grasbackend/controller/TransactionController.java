@@ -5,8 +5,8 @@ import com.gras.grasbackend.entity.PaymentTransaction;
 import com.gras.grasbackend.service.PaymentTransactionService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,20 +27,23 @@ public class TransactionController {
     }
 
     @GetMapping
-    public List<PaymentTransaction> getAll() {
-        return service.getAll();
+    public List<PaymentTransaction> getAll(@RequestHeader("X-GRAS-Room-ID") Long roomId,
+            Authentication authentication) {
+        return service.getAll(roomId, authentication.getName());
     }
 
     @GetMapping("/session/{sessionId}")
-    public List<PaymentTransaction> getForSession(@PathVariable Long sessionId) {
-        return service.getBySession(sessionId);
+    public List<PaymentTransaction> getForSession(@PathVariable Long sessionId,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId,
+            Authentication authentication) {
+        return service.getBySession(sessionId, roomId, authentication.getName());
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<PaymentTransaction> recordPayment(
             @Valid @RequestBody PaymentRequest request,
-            @AuthenticationPrincipal String actorEmail) {
-        return ResponseEntity.ok(service.recordPayment(request, actorEmail));
+            @RequestHeader("X-GRAS-Room-ID") Long roomId,
+            Authentication authentication) {
+        return ResponseEntity.ok(service.recordPayment(request, roomId, authentication.getName()));
     }
 }

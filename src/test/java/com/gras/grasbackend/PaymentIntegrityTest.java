@@ -6,6 +6,9 @@ import com.gras.grasbackend.repository.PaymentTransactionRepository;
 import com.gras.grasbackend.repository.SessionRepository;
 import com.gras.grasbackend.repository.UserRepository;
 import com.gras.grasbackend.service.PaymentTransactionService;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.entity.Room;
+import com.gras.grasbackend.security.RoomPermission;
 import jakarta.validation.Validation;
 import org.junit.jupiter.api.Test;
 
@@ -34,15 +37,18 @@ class PaymentIntegrityTest {
         var transactions = mock(PaymentTransactionRepository.class);
         var sessions = mock(SessionRepository.class);
         var users = mock(UserRepository.class);
+        var access = mock(RoomAccessService.class);
         var session = new Session();
         session.setId(1L);
         session.setPrixApplique(new BigDecimal("100"));
-        when(sessions.findByIdForUpdate(1L)).thenReturn(Optional.of(session));
-        when(transactions.sumPaidForSession(1L)).thenReturn(new BigDecimal("90"));
+        when(access.requirePermission("admin@example.invalid", 1L, RoomPermission.RECORD_PAYMENTS))
+                .thenReturn(new Room());
+        when(sessions.findByIdAndRoom_IdForUpdate(1L, 1L)).thenReturn(Optional.of(session));
+        when(transactions.sumPaidForSessionAndRoom(1L, 1L)).thenReturn(new BigDecimal("90"));
 
-        var service = new PaymentTransactionService(transactions, sessions, users);
+        var service = new PaymentTransactionService(transactions, sessions, users, access);
         var request = new PaymentRequest(1L, new BigDecimal("20"), "ESPECES");
-        assertThrows(IllegalArgumentException.class, () -> service.recordPayment(request, "admin@example.invalid"));
+        assertThrows(IllegalArgumentException.class, () -> service.recordPayment(request, 1L, "admin@example.invalid"));
         verify(transactions, never()).save(any());
     }
 }

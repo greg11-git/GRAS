@@ -8,6 +8,8 @@ import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.PaymentTransactionRepository;
 import com.gras.grasbackend.repository.SessionRepository;
 import com.gras.grasbackend.repository.UserRepository;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.RoomPermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,27 +23,36 @@ public class PaymentTransactionService {
     private final PaymentTransactionRepository transactionRepository;
     private final SessionRepository sessionRepository;
     private final UserRepository userRepository;
+    private final RoomAccessService roomAccess;
 
     public PaymentTransactionService(
             PaymentTransactionRepository transactionRepository,
             SessionRepository sessionRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            RoomAccessService roomAccess) {
         this.transactionRepository = transactionRepository;
         this.sessionRepository = sessionRepository;
         this.userRepository = userRepository;
+        this.roomAccess = roomAccess;
     }
 
-    public List<PaymentTransaction> getAll() {
-        return transactionRepository.findAll();
+    public List<PaymentTransaction> getAll(Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_PAYMENTS);
+        return transactionRepository.findAllByRoom_IdOrderByCreatedAtDesc(roomId);
     }
 
-    public List<PaymentTransaction> getBySession(Long sessionId) {
-        return transactionRepository.findAllBySession_IdOrderByCreatedAtDesc(sessionId);
+    public List<PaymentTransaction> getBySession(Long sessionId, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_PAYMENTS);
+        if (sessionRepository.findByIdAndRoom_Id(sessionId, roomId).isEmpty()) {
+            throw new ResourceNotFoundException("Session introuvable");
+        }
+        return transactionRepository.findAllByRoom_IdAndSession_IdOrderByCreatedAtDesc(roomId, sessionId);
     }
 
     @Transactional
-    public PaymentTransaction recordPayment(PaymentRequest request, String actorEmail) {
-        Session session = sessionRepository.findByIdForUpdate(request.sessionId())
+    public PaymentTransaction recordPayment(PaymentRequest request, Long roomId, String actorEmail) {
+        var room = roomAccess.requirePermission(actorEmail, roomId, RoomPermission.RECORD_PAYMENTS);
+        Session session = sessionRepository.findByIdAndRoom_IdForUpdate(request.sessionId(), roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session introuvable"));
         BigDecimal total = session.getPrixApplique();
         if (total == null && session.getTarif() != null) {
@@ -51,12 +62,13 @@ public class PaymentTransactionService {
             throw new IllegalStateException("La session n'a pas de prix applicable");
         }
 
-        BigDecimal alreadyPaid = transactionRepository.sumPaidForSession(session.getId());
+        BigDecimal alreadyPaid = transactionRepository.sumPaidForSessionAndRoom(session.getId(), roomId);
         if (alreadyPaid.add(request.montant()).compareTo(total) > 0) {
             throw new IllegalArgumentException("Le paiement dépasse le montant restant dû");
         }
 
         PaymentTransaction transaction = new PaymentTransaction();
+        transaction.setRoom(room);
         transaction.setSession(session);
         transaction.setMontant(request.montant());
         transaction.setModePaiement(request.modePaiement().strip().toUpperCase());

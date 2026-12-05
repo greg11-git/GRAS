@@ -16,7 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.nullable;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,21 +32,22 @@ class TransactionAuthorizationTest {
 
     @Test
     @WithMockUser(roles = "USER")
-    void operatorCannotDeclarePayment() throws Exception {
+    void roomHeaderIsRequiredForPayment() throws Exception {
         mvc.perform(post("/api/transactions")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sessionId\":1,\"montant\":1,\"modePaiement\":\"ESPECES\"}"))
-                .andExpect(status().isForbidden());
-        verify(payments, never()).recordPayment(any(), nullable(String.class));
+                .andExpect(status().isBadRequest());
+        verify(payments, never()).recordPayment(any(), any(), any());
     }
 
     @Test
-    @WithMockUser(roles = "ADMIN")
-    void administratorCanDeclarePayment() throws Exception {
+    @WithMockUser(roles = "USER", username = "owner@example.test")
+    void paymentIsPassedWithRoomForServiceAuthorization() throws Exception {
         mvc.perform(post("/api/transactions")
+                        .header("X-GRAS-Room-ID", "4")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"sessionId\":1,\"montant\":1,\"modePaiement\":\"ESPECES\"}"))
                 .andExpect(status().isOk());
-        verify(payments).recordPayment(any(), nullable(String.class));
+        verify(payments).recordPayment(any(), eq(4L), eq("owner@example.test"));
     }
 }
