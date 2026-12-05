@@ -18,4 +18,8 @@ public interface PosteRepository extends JpaRepository<Poste, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Poste p where p.id = :id")
     Optional<Poste> findByIdForUpdate(@Param("id") Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Poste p where p.id = :id and p.room.id = :roomId")
+    Optional<Poste> findByIdAndRoom_IdForUpdate(@Param("id") Long id, @Param("roomId") Long roomId);
 }

@@ -5,8 +5,7 @@ import com.gras.grasbackend.entity.SessionEvent;
 import com.gras.grasbackend.service.SessionEventService;
 import com.gras.grasbackend.service.SessionService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -25,84 +24,94 @@ public class SessionController {
     }
 
     @GetMapping
-    public List<Session> getAllSessions() {
-        return sessionService.getAllSessions();
+    public List<Session> getAllSessions(@RequestHeader("X-GRAS-Room-ID") Long roomId,
+            Authentication authentication) {
+        return sessionService.getAllSessions(roomId, authentication.getName());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Session> getSessionById(@PathVariable Long id) {
-        return sessionService.getSessionById(id)
+    public ResponseEntity<Session> getSessionById(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
+        return sessionService.getSessionById(id, roomId, authentication.getName())
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/events")
-    public ResponseEntity<List<SessionEvent>> getSessionEvents(@PathVariable Long id) {
-        if (sessionService.getSessionById(id).isEmpty()) {
+    public ResponseEntity<List<SessionEvent>> getSessionEvents(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
+        if (sessionService.getSessionById(id, roomId, authentication.getName()).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(sessionEventService.getBySessionId(id));
     }
 
     @PostMapping
-    public Session createSession(@RequestBody Session session, @AuthenticationPrincipal String actorEmail) {
-        return sessionService.createSession(session, actorEmail);
+    public Session createSession(@RequestBody Session session,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
+        return sessionService.createSession(session, roomId, authentication.getName());
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Void> deleteSession(@PathVariable Long id) {
-        sessionService.deleteSession(id);
+    public ResponseEntity<Void> deleteSession(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
+        sessionService.deleteSession(id, roomId, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{id}/start")
-    public ResponseEntity<Session> startSession(@PathVariable Long id) {
+    public ResponseEntity<Session> startSession(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
-        return ResponseEntity.ok(sessionService.startSession(id));
+        return ResponseEntity.ok(sessionService.startSession(id, roomId, authentication.getName()));
     }
 
     @PostMapping("/{id}/pause")
-    public ResponseEntity<Session> pauseSession(@PathVariable Long id) {
+    public ResponseEntity<Session> pauseSession(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
         return ResponseEntity.ok(
-                sessionService.pauseSession(id)
+                sessionService.pauseSession(id, roomId, authentication.getName())
         );
     }
 
     @PostMapping("/{id}/resume")
-    public ResponseEntity<Session> resumeSession(@PathVariable Long id) {
+    public ResponseEntity<Session> resumeSession(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
         return ResponseEntity.ok(
-                sessionService.resumeSession(id)
+                sessionService.resumeSession(id, roomId, authentication.getName())
         );
     }
 
     @PostMapping("/{id}/add-time")
     public ResponseEntity<Session> addTime(
             @PathVariable Long id,
-            @RequestParam int minutes) {
+            @RequestParam int minutes,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
         return ResponseEntity.ok(
-                sessionService.addTime(id, minutes)
+                sessionService.addTime(id, minutes, roomId, authentication.getName())
         );
     }
 
 
     @PostMapping("/{id}/stop")
-    public ResponseEntity<Session> stopSession(@PathVariable Long id) {
+    public ResponseEntity<Session> stopSession(@PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
         return ResponseEntity.ok(
-                sessionService.stopSession(id)
+                sessionService.stopSession(id, roomId, authentication.getName())
         );
     }
 
     @PostMapping("/{id}/check-expiration")
     public ResponseEntity<Session> checkSessionExpiration(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            @RequestHeader("X-GRAS-Room-ID") Long roomId, Authentication authentication) {
 
         return ResponseEntity.ok(
-                sessionService.checkSessionExpiration(id)
+                sessionService.checkSessionExpiration(id, roomId, authentication.getName())
         );
     }
 }

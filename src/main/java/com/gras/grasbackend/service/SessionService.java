@@ -7,8 +7,10 @@ import com.gras.grasbackend.entity.User;
 import com.gras.grasbackend.exception.ResourceNotFoundException;
 import com.gras.grasbackend.repository.SessionRepository;
 import com.gras.grasbackend.repository.PosteRepository;
+import com.gras.grasbackend.repository.TarifRepository;
 import com.gras.grasbackend.repository.UserRepository;
-import jakarta.persistence.EntityManager;
+import com.gras.grasbackend.security.RoomAccessService;
+import com.gras.grasbackend.security.RoomPermission;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,35 +36,41 @@ public class SessionService {
     private final SessionRepository sessionRepository;
     private final SessionEventService sessionEventService;
     private final DeviceCommandService deviceCommandService;
-    private final EntityManager entityManager;
     private final PosteRepository posteRepository;
+    private final TarifRepository tarifRepository;
     private final UserRepository userRepository;
+    private final RoomAccessService roomAccess;
 
     public SessionService(
             SessionRepository sessionRepository,
             SessionEventService sessionEventService,
             DeviceCommandService deviceCommandService,
-            EntityManager entityManager,
             PosteRepository posteRepository,
-            UserRepository userRepository) {
+            TarifRepository tarifRepository,
+            UserRepository userRepository,
+            RoomAccessService roomAccess) {
         this.sessionRepository = sessionRepository;
         this.sessionEventService = sessionEventService;
         this.deviceCommandService = deviceCommandService;
-        this.entityManager = entityManager;
         this.posteRepository = posteRepository;
+        this.tarifRepository = tarifRepository;
         this.userRepository = userRepository;
+        this.roomAccess = roomAccess;
     }
 
-    public List<Session> getAllSessions() {
-        return sessionRepository.findAll();
+    public List<Session> getAllSessions(Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_SESSIONS);
+        return sessionRepository.findAllByRoom_Id(roomId);
     }
 
-    public Optional<Session> getSessionById(Long id) {
-        return sessionRepository.findById(id);
+    public Optional<Session> getSessionById(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_SESSIONS);
+        return sessionRepository.findByIdAndRoom_Id(id, roomId);
     }
 
     @Transactional
-    public Session createSession(Session session, String actorEmail) {
+    public Session createSession(Session session, Long roomId, String actorEmail) {
+        var room = roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
         session.setId(null);
         if (session.getPoste() == null || session.getPoste().getId() == null) {
             throw new IllegalArgumentException("Un poste est obligatoire");
@@ -72,13 +80,16 @@ public class SessionService {
         }
         Long posteId = session.getPoste().getId();
         Long tarifId = session.getTarif().getId();
-        session.setPoste(entityManager.getReference(Poste.class, posteId));
-        session.setTarif(entityManager.getReference(Tarif.class, tarifId));
+        session.setPoste(posteRepository.findByIdAndRoom_Id(posteId, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Poste introuvable")));
+        session.setTarif(tarifRepository.findByIdAndRoom_Id(tarifId, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Tarif introuvable")));
         if (!posteRepository.existsByIdAndTarifs_Id(posteId, tarifId)) {
             throw new IllegalArgumentException("Ce tarif n'est pas associé au poste sélectionné");
         }
         User actor = userRepository.findByEmailIgnoreCase(actorEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("Utilisateur connecté introuvable"));
+        session.setRoom(room);
         session.setCreatedBy(actor);
         session.setStatut(WAITING);
         session.setStartedAt(null);
@@ -95,13 +106,17 @@ public class SessionService {
         return saved;
     }
 
-    public void deleteSession(Long id) {
-        sessionRepository.deleteById(id);
+    public void deleteSession(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = sessionRepository.findByIdAndRoom_Id(id, roomId)
+                .orElseThrow(() -> new ResourceNotFoundException("Session introuvable"));
+        sessionRepository.delete(session);
     }
 
     @Transactional
-    public Session startSession(Long id) {
-        Session session = findSession(id);
+    public Session startSession(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = findSession(id, roomId);
         if (!WAITING.equals(session.getStatut())) {
             throw new IllegalStateException("La session ne peut pas être démarrée");
         }
@@ -109,7 +124,7 @@ public class SessionService {
         if (session.getPoste() == null || session.getTarif() == null) {
             throw new IllegalArgumentException("Un poste et un tarif sont obligatoires pour démarrer la session");
         }
-        Poste lockedPoste = posteRepository.findByIdForUpdate(session.getPoste().getId())
+        Poste lockedPoste = posteRepository.findByIdAndRoom_IdForUpdate(session.getPoste().getId(), roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Poste introuvable"));
         if (!posteRepository.existsByIdAndTarifs_Id(lockedPoste.getId(), session.getTarif().getId())) {
             throw new IllegalArgumentException("Ce tarif n'est pas associé au poste sélectionné");
@@ -143,8 +158,9 @@ public class SessionService {
     }
 
     @Transactional
-    public Session pauseSession(Long id) {
-        Session session = findSession(id);
+    public Session pauseSession(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = findSession(id, roomId);
         if (!RUNNING.equals(session.getStatut())) {
             throw new IllegalStateException("La session ne peut pas être mise en pause");
         }
@@ -169,8 +185,9 @@ public class SessionService {
     }
 
     @Transactional
-    public Session resumeSession(Long id) {
-        Session session = findSession(id);
+    public Session resumeSession(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = findSession(id, roomId);
         if (!PAUSED.equals(session.getStatut())) {
             throw new IllegalStateException("La session ne peut pas être reprise");
         }
@@ -195,8 +212,9 @@ public class SessionService {
     }
 
     @Transactional
-    public Session addTime(Long id, int minutes) {
-        Session session = findSession(id);
+    public Session addTime(Long id, int minutes, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = findSession(id, roomId);
         if (!RUNNING.equals(session.getStatut()) && !PAUSED.equals(session.getStatut())) {
             throw new IllegalStateException("Impossible d'ajouter du temps à cette session");
         }
@@ -239,8 +257,9 @@ public class SessionService {
     }
 
     @Transactional
-    public Session stopSession(Long id) {
-        Session session = findSession(id);
+    public Session stopSession(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.MANAGE_SESSIONS);
+        Session session = findSession(id, roomId);
         if (!RUNNING.equals(session.getStatut()) && !PAUSED.equals(session.getStatut())) {
             throw new IllegalStateException("La session ne peut pas être arrêtée");
         }
@@ -253,8 +272,9 @@ public class SessionService {
     }
 
     @Transactional
-    public Session checkSessionExpiration(Long id) {
-        Session session = findSession(id);
+    public Session checkSessionExpiration(Long id, Long roomId, String actorEmail) {
+        roomAccess.requirePermission(actorEmail, roomId, RoomPermission.READ_SESSIONS);
+        Session session = findSession(id, roomId);
         if (RUNNING.equals(session.getStatut())) {
             LocalDateTime now = LocalDateTime.now();
             long remaining = getCurrentRemainingSeconds(session, now);
@@ -298,8 +318,8 @@ public class SessionService {
         return saved;
     }
 
-    private Session findSession(Long id) {
-        return sessionRepository.findByIdForUpdate(id)
+    private Session findSession(Long id, Long roomId) {
+        return sessionRepository.findByIdAndRoom_IdForUpdate(id, roomId)
                 .orElseThrow(() -> new ResourceNotFoundException("Session introuvable"));
     }
 
