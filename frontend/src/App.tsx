@@ -16,6 +16,8 @@ import { initials } from './lib/format';
 import { ThemeControl } from './components/ThemeControl';
 import { RoomPage } from './pages/RoomPage';
 import { PlatformPage } from './pages/PlatformPage';
+import { SubscriptionPage } from './pages/SubscriptionPage';
+import { InvitationPage } from './pages/InvitationPage';
 import { LocalPinDialog, type PinMode } from './components/LocalPinDialog';
 import { hasLocalPin, removeLocalPin, setLocalPin, verifyLocalPin } from './lib/localPin';
 import './tailwind.css';
@@ -27,7 +29,7 @@ import './story.css';
 const pageLabels: Record<AppPage, string> = {
   platform: 'Plateforme',
   room: 'Ma salle · 3D', dashboard: 'Vue d’ensemble', sessions: 'Sessions', postes: 'Postes', tarifs: 'Tarifs',
-  devices: 'Appareils', transactions: 'Transactions', users: 'Équipe & accès', commands: 'Commandes',
+  devices: 'Appareils', transactions: 'Transactions', subscription: 'Abonnement', users: 'Équipe & accès', commands: 'Commandes',
 };
 
 function pageFromHash(): AppPage {
@@ -54,6 +56,8 @@ export default function App() {
   const [pinError, setPinError] = useState('');
   const justAuthenticated = useRef(false);
   const room = rooms.find(item => item.id === selectedRoomId && item.status === 'ACTIVE') ?? null;
+  const invitationToken = window.location.hash.startsWith('#invitation=')
+    ? window.location.hash.slice('#invitation='.length) : null;
   const can = (permission: string) => room?.role === 'OWNER' || room?.permissions.includes(permission) === true;
   const canSeeRoomSettings = can('READ_POSTES') || can('READ_TARIFS') || can('MANAGE_DEVICES');
   const canManageUsers = room?.role === 'OWNER';
@@ -122,7 +126,7 @@ export default function App() {
   useEffect(() => {
     const allowed = page === 'room' ? can('READ_POSTES') : page === 'postes' ? can('READ_POSTES')
       : page === 'tarifs' ? can('READ_TARIFS') : page === 'devices' || page === 'commands' ? can('MANAGE_DEVICES')
-      : page === 'users' ? canManageUsers : page === 'transactions' ? canReadPayments : true;
+      : page === 'users' || page === 'subscription' ? canManageUsers : page === 'transactions' ? canReadPayments : true;
     if (user && ((page === 'platform' && !platformAdmin) || (room && !allowed))) {
       setPage('dashboard');
       window.location.hash = 'dashboard';
@@ -156,11 +160,9 @@ export default function App() {
     setAuthBusy(true);
     setAuthError('');
     try {
-      const auth = await apiRequest<AuthResponse>(`/auth/${payload.mode}`, {
+      const auth = await apiRequest<AuthResponse>('/auth/login', {
         method: 'POST',
-        body: payload.mode === 'bootstrap'
-          ? { nom: payload.nom, email: payload.email, password: payload.password, setupToken: payload.setupToken }
-          : { email: payload.email, password: payload.password },
+        body: { email: payload.email, password: payload.password },
       });
       const newToken = auth.accessToken || auth.token;
       if (!newToken) throw new Error('Le serveur n’a pas renvoyé de jeton d’accès.');
@@ -181,8 +183,10 @@ export default function App() {
       const landingPage = platformAccess.platformAdmin && initialRoomId == null ? 'platform' : 'dashboard';
       setPage(landingPage);
       window.location.hash = landingPage;
+      return true;
     } catch (error) {
       setAuthError(error instanceof Error ? error.message : 'La connexion a échoué.');
+      return false;
     } finally {
       setAuthBusy(false);
     }
@@ -266,8 +270,15 @@ export default function App() {
     logout,
   } : null, [token, user, room, api, navigate, logout]);
 
+  if (invitationToken) return <InvitationPage token={invitationToken}
+    onAccepted={async (email, password) => {
+      if (!await authenticate({ mode: 'login', email, password })) {
+        throw new Error('Compte créé, mais la connexion a échoué. Revenez à la page de connexion.');
+      }
+    }}
+    onCancel={() => { window.location.hash = ''; setPage('dashboard'); }} />;
   if (checking) return <div className="boot-screen"><span className="boot-mark"><Icon name="spark" /></span><span className="spinner" /><p>Préparation de votre espace…</p></div>;
-  if (!token || !user) return <LoginPage onSubmit={authenticate} onModeChange={() => setAuthError('')} busy={authBusy} error={authError} />;
+  if (!token || !user) return <LoginPage onSubmit={authenticate} busy={authBusy} error={authError} />;
   if (pinState === 'checking') return <div className="boot-screen"><span className="spinner" /><p>Ouverture de votre espace…</p></div>;
   if (pinState === 'locked') return <LocalPinDialog mode="unlock" busy={pinBusy} error={pinError} onSubmit={handlePin} onLogout={logout} />;
   if (platformAdmin && (page === 'platform' || !room)) return <PlatformPage token={token} onRoomSpace={room ? () => navigate('dashboard') : undefined} onLogout={logout} />;
@@ -282,6 +293,7 @@ export default function App() {
     case 'tarifs': content = <TarifsPage />; break;
     case 'devices': content = <DevicesPage />; break;
     case 'transactions': content = <TransactionsPage />; break;
+    case 'subscription': content = <SubscriptionPage />; break;
     case 'users': content = <UsersPage />; break;
     case 'commands': content = <CommandsPage />; break;
     default: content = <DashboardPage />;
@@ -312,6 +324,7 @@ export default function App() {
               {can('MANAGE_DEVICES') && <NavItem page="devices" label="Appareils" icon="devices" current={page} navigate={navigate} />}
             </>}
             {canReadPayments && <NavItem page="transactions" label="Transactions" icon="transactions" current={page} navigate={navigate} />}
+            {canManageUsers && <NavItem page="subscription" label="Abonnement GRAS" icon="transactions" current={page} navigate={navigate} />}
             {(canManageUsers || can('MANAGE_DEVICES')) && <>
               <div className="sidebar-section-label sidebar-admin-label">ADMINISTRATION</div>
               {canManageUsers && <NavItem page="users" label="Équipe & accès" icon="users" current={page} navigate={navigate} />}

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.server.ResponseStatusException;
+import com.gras.grasbackend.service.RoomInvitationService.InvalidInvitationCodeException;
 
 import java.util.Map;
 
@@ -46,6 +47,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> handleBadRequest(IllegalArgumentException exception) {
         return error(HttpStatus.BAD_REQUEST, exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidInvitationCodeException.class)
+    public ResponseEntity<Map<String, String>> handleInvitationCode() {
+        return error(HttpStatus.BAD_REQUEST, "Code invalide. L'invitation sera bloquée après cinq échecs.");
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

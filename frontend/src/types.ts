@@ -114,4 +114,4 @@ export type DashboardSummary = {
   revenue: number;
 };
 
-export type AppPage = 'platform' | 'room' | 'dashboard' | 'sessions' | 'postes' | 'tarifs' | 'devices' | 'transactions' | 'users' | 'commands';
+export type AppPage = 'platform' | 'room' | 'dashboard' | 'sessions' | 'postes' | 'tarifs' | 'devices' | 'transactions' | 'subscription' | 'users' | 'commands';

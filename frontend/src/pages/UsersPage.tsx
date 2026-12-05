@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon';
 import { EmptyState, Form, LoadingState, Modal, PageHeading, SearchInput } from '../components/Ui';
 import { useApp } from '../context/AppContext';
 import { initials } from '../lib/format';
+import { InvitationDelivery, type IssuedInvitation } from '../components/InvitationDelivery';
 
 type Permission = 'READ_DASHBOARD' | 'READ_POSTES' | 'MANAGE_POSTES' | 'READ_TARIFS'
   | 'MANAGE_TARIFS' | 'READ_SESSIONS' | 'MANAGE_SESSIONS' | 'READ_PAYMENTS'
@@ -32,6 +33,11 @@ export function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<TeamMember | null>(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'MANAGER' | 'EMPLOYEE'>('EMPLOYEE');
+  const [issuedInvitation, setIssuedInvitation] = useState<IssuedInvitation | null>(null);
+  const [inviteError, setInviteError] = useState('');
+  const [inviting, setInviting] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -60,10 +66,26 @@ export function UsersPage() {
     } catch (cause) { notify(cause instanceof Error ? cause.message : 'Désactivation impossible.', 'error'); }
   }
 
+  async function invite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inviting) return;
+    setInviting(true);
+    setInviteError('');
+    try {
+      setIssuedInvitation(await api<IssuedInvitation>('/users/invitations', {
+        method: 'POST', body: { email: inviteEmail.trim(), role: inviteRole },
+      }));
+      setInviteEmail('');
+    } catch (cause) {
+      setInviteError(cause instanceof Error ? cause.message : 'Invitation impossible.');
+    } finally { setInviting(false); }
+  }
+
   const visible = members.filter(member => `${member.name} ${member.email}`.toLowerCase().includes(search.toLowerCase()));
 
   return <div className="page-stack">
     <PageHeading eyebrow="GESTION DES ACCÈS" title="Équipe & accès" description={`Membres de ${room.name} et permissions propres à cette salle.`} />
+    <section className="panel platform-room-form"><h2>Inviter un membre</h2><p>Le propriétaire crée l’invitation, puis envoie le message à l’employé depuis sa messagerie.</p><form onSubmit={event => void invite(event)}><label className="field"><span>Adresse e-mail</span><input type="email" value={inviteEmail} onChange={event => setInviteEmail(event.target.value)} required maxLength={150} /></label><label className="field"><span>Rôle</span><select value={inviteRole} onChange={event => setInviteRole(event.target.value as 'MANAGER' | 'EMPLOYEE')}><option value="EMPLOYEE">Employé</option><option value="MANAGER">Gérant</option></select></label><button type="submit" className="button button-primary" disabled={inviting}>{inviting ? 'Création…' : 'Créer l’invitation'}</button></form>{inviteError && <p role="alert" className="form-error">{inviteError}</p>}{issuedInvitation && <InvitationDelivery invitation={issuedInvitation} onClose={() => setIssuedInvitation(null)} />}</section>
     <section className="panel table-panel">
       <div className="table-panel-toolbar"><SearchInput value={search} onChange={setSearch} placeholder="Nom ou e-mail" /><button className="icon-button subtle" onClick={() => void load()} title="Actualiser"><Icon name="refresh" size={16} /></button></div>
       {loading ? <LoadingState /> : visible.length === 0 ? <EmptyState title="Aucun membre trouvé" detail="Les membres invités à cette salle apparaîtront ici." /> :

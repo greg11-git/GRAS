@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.List;
 
 public interface PosteRepository extends JpaRepository<Poste, Long> {
+    long countByRoom_Id(Long roomId);
     List<Poste> findAllByRoom_Id(Long roomId);
     Optional<Poste> findByIdAndRoom_Id(Long id, Long roomId);
     boolean existsByIdAndTarifs_Id(Long posteId, Long tarifId);

@@ -16,21 +16,21 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
   plateforme** après migration contrôlée. Ce secret n'est jamais communiqué aux
   clients. Aucun compte existant n'est promu sans vérification de son identité.
 - L'accès client passe par une invitation à usage unique, expirante et liée à
-  une salle et à un rôle. Au premier accès, l'adresse e-mail est vérifiée par
-  un code unique à quatre chiffres. Ce code expire rapidement, est invalidé
-  après usage et après un nombre limité d'essais, et ne devient pas un moyen
-  d'accès permanent. Le compte reste disponible après la vérification.
-  L'e-mail est envoyé uniquement lorsque le service d'envoi est configuré.
-  Aucun code ni jeton en clair n'est conservé dans la base.
+  une salle et à un rôle. La version actuelle génère un lien et un code à
+  quatre chiffres, à transmettre manuellement au destinataire par e-mail.
+  Le code expire après 24 heures, au premier usage ou après cinq essais.
+  Aucun code ni jeton en clair n'est conservé dans la base. L'envoi manuel
+  ne prouve pas à lui seul que GRAS a vérifié la boîte e-mail du destinataire ;
+  un service d'envoi et une vérification distincte restent à ajouter.
 - Le code facultatif déverrouille l'interface sur un appareil où une session
   valide existe déjà. Il n'est pas un second facteur de connexion et ne
   remplace jamais le mot de passe. Lorsque la session expire ou sur un nouvel
   appareil, la connexion par mot de passe est obligatoire. Un code local court
   ne doit pas être présenté comme une protection du compte côté serveur.
 - Les abonnements GRAS sont distincts des encaissements de sessions. La devise
-  initiale est le XAF, pour le Cameroun. Le paiement souhaité est Mobile Money ;
-  le prestataire marchand reste à choisir et à ouvrir. Aucun paiement n'est
-  marqué reçu sur la seule foi du navigateur ou d'un simple retour de page.
+  initiale est le XAF, pour le Cameroun. Pour le lancement, le super-administrateur
+  inscrit manuellement les règlements reçus par MTN MoMo, Orange Money,
+  virement ou espèces. GRAS ne vérifie pas ces règlements auprès d'un prestataire.
 - Les recettes des salles sont aujourd'hui des déclarations manuelles. Les
   dépenses, marges et commissions n'existent pas et ne doivent pas être
   affichées comme des sommes vérifiées avant leur implémentation.
@@ -39,9 +39,8 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
   jusqu'à 10 postes, puis **500 XAF par poste supplémentaire et par mois**.
   Essai gratuit de 14 jours et aucune commission sur les recettes de la salle.
   Le client règle le prix affiché ; GRAS absorbe les frais du prestataire.
-  Ce tarif reste une règle produit, sans souscription ni débit activé tant que
-  la facturation, les limites de postes et le compte marchand ne sont pas
-  opérationnels et vérifiés.
+  Le montant est calculé côté serveur au moment de la déclaration manuelle.
+  Il n'y a ni prélèvement automatique ni suspension automatique à l'échéance.
 
 ## Modules et ordre de construction
 
@@ -118,10 +117,8 @@ pas les tests de bout en bout.
 
 ## Décisions externes encore nécessaires
 
-- Prestataire Mobile Money disposant d'un compte marchand activé au Cameroun,
-  pour MTN MoMo et Orange Money ; frais, contrat et identifiants restent à
-  définir. Fapshi est le candidat de lancement à vérifier lors de l'ouverture
-  du compte marchand. Le code d'intégration peut être préparé sans clé de production.
+- Prestataire Mobile Money uniquement si le paiement automatique est demandé
+  ultérieurement. Le lancement utilise la saisie manuelle des règlements.
 - Service d'envoi des invitations et adresse expéditrice vérifiée.
 - Conditions commerciales et délai avant suspension à formaliser avant vente.
   Ne débiter aucun client avant l'activation et la vérification du compte marchand.
