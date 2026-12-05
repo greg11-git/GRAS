@@ -3,8 +3,13 @@ package com.gras.grasbackend.security;
 import com.gras.grasbackend.entity.Room;
 import com.gras.grasbackend.entity.RoomMembership;
 import com.gras.grasbackend.repository.RoomMembershipRepository;
+import com.gras.grasbackend.dto.RoomAccessResponse;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+import java.util.Set;
 
 @Service
 public class RoomAccessService {
@@ -12,6 +17,20 @@ public class RoomAccessService {
 
     public RoomAccessService(RoomMembershipRepository memberships) {
         this.memberships = memberships;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RoomAccessResponse> listRooms(String email) {
+        if (email == null || email.isBlank()) {
+            throw new AccessDeniedException("Connexion requise");
+        }
+        return memberships.findAllByUser_EmailIgnoreCase(email).stream()
+                .filter(RoomMembership::isActive)
+                .map(membership -> new RoomAccessResponse(
+                        membership.getRoom().getId(), membership.getRoom().getName(),
+                        membership.getRoom().getStatus(), membership.getRole(),
+                        Set.copyOf(membership.getPermissions())))
+                .toList();
     }
 
     public Room requireRoom(String email, Long roomId) {

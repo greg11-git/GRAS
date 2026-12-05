@@ -8,6 +8,7 @@ import org.springframework.security.access.AccessDeniedException;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -85,5 +86,24 @@ class RoomAccessServiceTest {
         membership.setPermissions(Set.of(RoomPermission.READ_POSTES));
         assertEquals(7L, access.requirePermission("staff@example.test", 7L,
                 RoomPermission.READ_POSTES).getId());
+    }
+
+    @Test
+    void roomListComesOnlyFromAuthenticatedMemberships() {
+        Room room = new Room();
+        room.setId(12L);
+        room.setName("Salle de Douala");
+        room.setStatus("ACTIVE");
+        RoomMembership membership = new RoomMembership();
+        membership.setRoom(room);
+        membership.setRole("OWNER");
+        when(memberships.findAllByUser_EmailIgnoreCase("owner@example.test"))
+                .thenReturn(List.of(membership));
+
+        var result = access.listRooms("owner@example.test");
+
+        assertEquals(1, result.size());
+        assertEquals(12L, result.get(0).id());
+        assertEquals("OWNER", result.get(0).role());
     }
 }
