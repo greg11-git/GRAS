@@ -35,8 +35,13 @@ que tous les contrôles d'isolation ci-dessous ne sont pas opérationnels.
   dépenses, marges et commissions n'existent pas et ne doivent pas être
   affichées comme des sommes vérifiées avant leur implémentation.
 - Le lancement au Cameroun doit prendre en charge MTN MoMo et Orange Money.
-  Le prix mensuel n'est pas encore fixé : aucune souscription payante n'est
-  activée avant la décision tarifaire et l'activation d'un compte marchand.
+  Tarif de lancement décidé pour le Cameroun : **5 000 XAF par salle et par mois**,
+  jusqu'à 10 postes, puis **500 XAF par poste supplémentaire et par mois**.
+  Essai gratuit de 14 jours et aucune commission sur les recettes de la salle.
+  Le client règle le prix affiché ; GRAS absorbe les frais du prestataire.
+  Ce tarif reste une règle produit, sans souscription ni débit activé tant que
+  la facturation, les limites de postes et le compte marchand ne sont pas
+  opérationnels et vérifiés.
 
 ## Modules et ordre de construction
 
@@ -114,9 +119,10 @@ pas les tests de bout en bout.
 ## Décisions externes encore nécessaires
 
 - Prestataire Mobile Money disposant d'un compte marchand activé au Cameroun,
-  pour MTN MoMo et/ou Orange Money ; frais, contrat et identifiants restent à
-  définir. Le code d'intégration peut être préparé sans clé de production.
+  pour MTN MoMo et Orange Money ; frais, contrat et identifiants restent à
+  définir. Fapshi est le candidat de lancement à vérifier lors de l'ouverture
+  du compte marchand. Le code d'intégration peut être préparé sans clé de production.
 - Service d'envoi des invitations et adresse expéditrice vérifiée.
-- Plans et prix des abonnements GRAS, politique d'essai et délai avant
-  suspension. Ne pas inventer de montants ou débiter un client sans décision.
+- Conditions commerciales et délai avant suspension à formaliser avant vente.
+  Ne débiter aucun client avant l'activation et la vérification du compte marchand.
 
