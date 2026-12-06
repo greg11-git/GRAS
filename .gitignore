@@ -5,6 +5,7 @@ HELP.md
 !**/.env.example
 **/*.pem
 **/*.key
+.local/
 **/node_modules/
 **/dist/
 *.log
