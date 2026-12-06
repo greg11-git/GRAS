@@ -1,4 +1,4 @@
-const currency = import.meta.env.VITE_CURRENCY || 'XOF';
+const currency = import.meta.env.VITE_CURRENCY || 'XAF';
 
 export function formatMoney(value: number | string | null | undefined) {
   const amount = Number(value || 0);

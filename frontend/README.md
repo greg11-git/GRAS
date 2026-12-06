@@ -19,7 +19,7 @@ Prérequis : Node.js 20.19+ ou 22.12+.
 3. Ouvrir `http://127.0.0.1:5174`. Vite relaie automatiquement `/api` vers le backend sur le port 8081.
 4. Connectez-vous avec un compte existant ou utilisez « Première configuration ? » si `users` est vide.
 
-Pour un backend distant, renseignez `VITE_API_BASE_URL=https://votre-serveur/api` dans `.env` et ajoutez l’origine du frontend à `GRAS_CORS_ALLOWED_ORIGINS` côté backend. Configurez `VITE_CURRENCY` selon la devise de la salle (XOF par défaut).
+Pour un backend distant, renseignez `VITE_API_BASE_URL=https://votre-serveur/api` dans `.env` et ajoutez l’origine du frontend à `GRAS_CORS_ALLOWED_ORIGINS` côté backend. Configurez `VITE_CURRENCY` selon la devise de la salle (XAF par défaut pour le Cameroun).
 
 ## Build de production
 
