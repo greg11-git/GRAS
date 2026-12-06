@@ -346,7 +346,7 @@ export default function App() {
             <div className="topbar-right"><ThemeControl /><span className="topbar-date"><Icon name="calendar" size={15} />{new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date())}</span><span className="topbar-divider" /><span className="topbar-user-name">{user.nom}</span><span className="avatar avatar-top">{initials(user.nom || user.email)}</span></div>
           </header>
           <main className="main-content" id="main-content" tabIndex={-1}><div key={`${room.id}-${page}`} className="route-enter">{content}</div></main>
-          <footer className="app-footer"><span>GRAS Studio</span><span>Gestion simple, activité maîtrisée.</span><span>v1.0</span></footer>
+          <footer className="app-footer"><span>GRAS Studio</span><span>Gestion simple, activité maîtrisée.</span><span>v1.2.0</span></footer>
         </div>
         {notice && <div className={`toast toast-${notice.kind}`} role="status"><span className="toast-mark">{notice.kind === 'success' ? '✓' : notice.kind === 'error' ? '!' : 'i'}</span><span>{notice.message}</span><button onClick={() => setNotice(null)} aria-label="Fermer"><Icon name="close" size={15} /></button></div>}
         {pinMode && <div className="local-pin-overlay"><LocalPinDialog mode={pinMode} busy={pinBusy} error={pinError} onSubmit={handlePin} onCancel={() => { setPinMode(null); setPinError(''); }} /></div>}
