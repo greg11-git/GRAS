@@ -108,11 +108,11 @@ public class RoomInvitationService {
                     && memberships.existsByRoom_IdAndRole(room.getId(), "OWNER"))) {
             throw new IllegalStateException("Cette invitation n'est plus valable");
         }
-        if (password == null || password.length() < 12) {
-            throw new IllegalArgumentException("Le mot de passe doit contenir au moins 12 caractères");
-        }
         User user = users.findByEmailIgnoreCase(invitation.getEmail()).orElse(null);
         if (user == null) {
+            if (password == null || password.length() < 12) {
+                throw new IllegalArgumentException("Le mot de passe doit contenir au moins 12 caractères");
+            }
             if (suppliedName == null || suppliedName.isBlank() || suppliedName.length() > 100) {
                 throw new IllegalArgumentException("Nom invalide");
             }
