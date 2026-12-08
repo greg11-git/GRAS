@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.server.ResponseStatusException;
 import com.gras.grasbackend.service.RoomInvitationService.InvalidInvitationCodeException;
+import com.gras.grasbackend.service.SelfRegistrationService.InvalidRegistrationCodeException;
+import com.gras.grasbackend.service.GmailRegistrationMailer.MailUnavailableException;
 
 import java.util.Map;
 
@@ -52,6 +54,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(InvalidInvitationCodeException.class)
     public ResponseEntity<Map<String, String>> handleInvitationCode() {
         return error(HttpStatus.BAD_REQUEST, "Code invalide. L'invitation sera bloquée après cinq échecs.");
+    }
+
+    @ExceptionHandler(InvalidRegistrationCodeException.class)
+    public ResponseEntity<Map<String, String>> handleRegistrationCode() {
+        return error(HttpStatus.BAD_REQUEST, "Code invalide. Cinq essais au maximum sont autorisés.");
+    }
+
+    @ExceptionHandler(MailUnavailableException.class)
+    public ResponseEntity<Map<String, String>> handleMailUnavailable() {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "L'envoi du code est indisponible. Réessayez plus tard.");
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)

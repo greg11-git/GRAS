@@ -24,3 +24,11 @@ services:
         generateValue: true
       - key: GRAS_CORS_ALLOWED_ORIGINS
         value: https://gras-gestion.netlify.app
+      - key: GRAS_MAIL_FROM
+        sync: false
+      - key: GRAS_GMAIL_CLIENT_ID
+        sync: false
+      - key: GRAS_GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GRAS_GMAIL_REFRESH_TOKEN
+        sync: false

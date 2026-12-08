@@ -12,10 +12,12 @@ export function LoginPage({
   onSubmit,
   busy,
   error,
+  onSignup,
 }: {
   onSubmit: (payload: LoginPayload) => void;
   busy: boolean;
   error: string;
+  onSignup: () => void;
 }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -52,7 +54,7 @@ export function LoginPage({
             {error && <div className="inline-error" role="alert"><span>!</span>{error}</div>}
             <button className="button button-primary auth-submit" type="submit" disabled={busy}>{busy ? <><span className="spinner spinner-light" /> Connexion…</> : <>Se connecter<Icon name="chevron" size={17} /></>}</button>
           </form>
-          <div className="auth-switch">Nouvelle salle ? Demandez une invitation à l’administration GRAS.</div>
+          <div className="auth-switch">Nouvelle salle ? <button className="text-button" type="button" onClick={onSignup}>Créer ma salle</button></div>
           <div className="auth-help"><Icon name="info" size={15} /><span>Votre compte est protégé. Les données restent dans votre environnement GRAS.</span></div>
         </div>
         <div className="auth-bottom"><span>© {new Date().getFullYear()} GRAS</span><span>Conçu pour votre équipe</span></div>

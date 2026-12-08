@@ -1,5 +1,8 @@
 # Déploiement GRAS multi-salles — 6 décembre 2026
 
+> Historique du déploiement v1.2. Les étapes décrites ci-dessous sont archivées.
+> Pour l'inscription autonome v1.3, consulter `self-service-registration.md`.
+
 ## État
 
 La nouvelle version est publiée sur la branche `feature/multi-salles` du dépôt

@@ -18,6 +18,7 @@ import { RoomPage } from './pages/RoomPage';
 import { PlatformPage } from './pages/PlatformPage';
 import { SubscriptionPage } from './pages/SubscriptionPage';
 import { InvitationPage } from './pages/InvitationPage';
+import { SignupPage } from './pages/SignupPage';
 import { LocalPinDialog, type PinMode } from './components/LocalPinDialog';
 import { hasLocalPin, removeLocalPin, setLocalPin, verifyLocalPin } from './lib/localPin';
 import './tailwind.css';
@@ -44,6 +45,7 @@ export default function App() {
   const [platformAdmin, setPlatformAdmin] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
   const [page, setPage] = useState<AppPage>(pageFromHash);
+  const [signupVisible, setSignupVisible] = useState(window.location.hash === '#inscription');
   const [checking, setChecking] = useState(Boolean(token));
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -118,7 +120,7 @@ export default function App() {
   }, [pinEnabled, pinState]);
 
   useEffect(() => {
-    const onHashChange = () => setPage(pageFromHash());
+    const onHashChange = () => { setPage(pageFromHash()); setSignupVisible(window.location.hash === '#inscription'); };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
@@ -277,8 +279,18 @@ export default function App() {
       }
     }}
     onCancel={() => { window.location.hash = ''; setPage('dashboard'); }} />;
+  if (signupVisible && !token) return <SignupPage
+    onCreated={async (email, password) => {
+      if (!await authenticate({ mode: 'login', email, password })) {
+        throw new Error('Compte créé, mais la connexion a échoué. Revenez à la page de connexion.');
+      }
+      window.location.hash = '';
+      setSignupVisible(false);
+    }}
+    onCancel={() => { window.location.hash = ''; setSignupVisible(false); }} />;
   if (checking) return <div className="boot-screen"><span className="boot-mark"><Icon name="spark" /></span><span className="spinner" /><p>Préparation de votre espace…</p></div>;
-  if (!token || !user) return <LoginPage onSubmit={authenticate} busy={authBusy} error={authError} />;
+  if (!token || !user) return <LoginPage onSubmit={authenticate} busy={authBusy} error={authError}
+    onSignup={() => { window.location.hash = 'inscription'; setSignupVisible(true); }} />;
   if (pinState === 'checking') return <div className="boot-screen"><span className="spinner" /><p>Ouverture de votre espace…</p></div>;
   if (pinState === 'locked') return <LocalPinDialog mode="unlock" busy={pinBusy} error={pinError} onSubmit={handlePin} onLogout={logout} />;
   if (platformAdmin && (page === 'platform' || !room)) return <PlatformPage token={token} onRoomSpace={room ? () => navigate('dashboard') : undefined} onLogout={logout} />;
@@ -346,7 +358,7 @@ export default function App() {
             <div className="topbar-right"><ThemeControl /><span className="topbar-date"><Icon name="calendar" size={15} />{new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }).format(new Date())}</span><span className="topbar-divider" /><span className="topbar-user-name">{user.nom}</span><span className="avatar avatar-top">{initials(user.nom || user.email)}</span></div>
           </header>
           <main className="main-content" id="main-content" tabIndex={-1}><div key={`${room.id}-${page}`} className="route-enter">{content}</div></main>
-          <footer className="app-footer"><span>GRAS Studio</span><span>Gestion simple, activité maîtrisée.</span><span>v1.2.0</span></footer>
+          <footer className="app-footer"><span>GRAS Studio</span><span>Gestion simple, activité maîtrisée.</span><span>v1.3.0</span></footer>
         </div>
         {notice && <div className={`toast toast-${notice.kind}`} role="status"><span className="toast-mark">{notice.kind === 'success' ? '✓' : notice.kind === 'error' ? '!' : 'i'}</span><span>{notice.message}</span><button onClick={() => setNotice(null)} aria-label="Fermer"><Icon name="close" size={15} /></button></div>}
         {pinMode && <div className="local-pin-overlay"><LocalPinDialog mode={pinMode} busy={pinBusy} error={pinError} onSubmit={handlePin} onCancel={() => { setPinMode(null); setPinError(''); }} /></div>}

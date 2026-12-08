@@ -10,7 +10,7 @@
     </parent>
     <groupId>com.gras</groupId>
     <artifactId>gras-backend</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <name>gras-backend</name>
     <description>gras-backend</description>
     <url/>
