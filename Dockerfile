@@ -7,7 +7,7 @@ RUN mvn -B -DskipTests package
 FROM eclipse-temurin:17-jre
 WORKDIR /app
 RUN groupadd --system gras && useradd --system --gid gras gras
-COPY --from=build --chown=gras:gras /workspace/target/gras-backend-1.2.0.jar app.jar
+COPY --from=build --chown=gras:gras /workspace/target/gras-backend-*.jar app.jar
 ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
 EXPOSE 10000
 USER gras
