@@ -19,6 +19,34 @@ export type ApiOptions = {
 const configuredApiRoot = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 const apiRoot = window.location.hostname === 'gras-gestion.netlify.app' ? '/api' : configuredApiRoot;
 
+export async function waitForApiReady(signal?: AbortSignal): Promise<void> {
+  const deadline = Date.now() + 240_000;
+  while (Date.now() < deadline) {
+    if (signal?.aborted) throw new DOMException('Annulé', 'AbortError');
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    signal?.addEventListener('abort', abort, { once: true });
+    const timeout = setTimeout(abort, 30_000);
+    try {
+      const response = await fetch(`${apiRoot}/health?check=${Date.now()}`, {
+        cache: 'no-store', signal: controller.signal,
+      });
+      if (response.ok && (await response.json()).status === 'ok') return;
+    } catch {
+      if (signal?.aborted) throw new DOMException('Annulé', 'AbortError');
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', abort);
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => { signal?.removeEventListener('abort', cancelled); resolve(); }, 5_000);
+      const cancelled = () => { clearTimeout(timer); reject(new DOMException('Annulé', 'AbortError')); };
+      signal?.addEventListener('abort', cancelled, { once: true });
+    });
+  }
+  throw new ApiError('Le serveur GRAS reste indisponible après plusieurs minutes. Réessayez plus tard.', 503);
+}
+
 export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');

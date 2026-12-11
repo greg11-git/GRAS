@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { apiRequest } from '../lib/api';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { apiRequest, waitForApiReady } from '../lib/api';
 
 type Started = { email: string; token: string };
 
@@ -15,21 +15,30 @@ export function SignupPage({ onCreated, onCancel }: {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [progress, setProgress] = useState('');
+  const currentRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => () => currentRequest.current?.abort(), []);
 
   async function sendCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
+    const controller = new AbortController();
+    currentRequest.current = controller;
     try {
+      setProgress('Connexion au serveur GRAS… La première ouverture peut prendre 2 à 3 minutes.');
+      await waitForApiReady(controller.signal);
+      setProgress('Envoi du code…');
       const started = await apiRequest<Started>('/auth/registrations', {
-        method: 'POST', body: { email: email.trim() },
+        method: 'POST', body: { email: email.trim() }, signal: controller.signal,
       });
       setEmail(started.email);
       setToken(started.token);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Impossible d’envoyer le code.');
-    } finally { setBusy(false); }
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Impossible d’envoyer le code.');
+    } finally { currentRequest.current = null; setProgress(''); setBusy(false); }
   }
 
   async function createRoom(event: FormEvent<HTMLFormElement>) {
@@ -55,6 +64,7 @@ export function SignupPage({ onCreated, onCancel }: {
       <form className="form-stack" onSubmit={event => void sendCode(event)}>
         <label className="field"><span>Adresse e-mail</span><input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={150} autoComplete="email" /></label>
         {error && <p role="alert" className="form-error">{error}</p>}
+        {progress && <p role="status">{progress}</p>}
         <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Envoi…' : 'Recevoir mon code'}</button>
       </form>
     </> : <>
@@ -69,6 +79,6 @@ export function SignupPage({ onCreated, onCancel }: {
       </form>
       <button type="button" className="text-button" onClick={() => { setToken(''); setCode(''); setError(''); }}>Recommencer avec une autre adresse</button>
     </>}
-    <button type="button" className="text-button" onClick={onCancel}>Retour à la connexion</button>
+    <button type="button" className="text-button" onClick={() => { currentRequest.current?.abort(); onCancel(); }}>Retour à la connexion</button>
   </section></main>;
 }

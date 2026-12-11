@@ -58,7 +58,7 @@ public class SecurityConfig {
                 .cors(cors -> { })
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/api/auth/bootstrap", "/api/auth/invitations/accept", "/api/auth/registrations", "/api/auth/registrations/complete").permitAll()
+                        .requestMatchers("/api/health", "/api/auth/login", "/api/auth/bootstrap", "/api/auth/invitations/accept", "/api/auth/registrations", "/api/auth/registrations/complete").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint((request, response, error) -> {
