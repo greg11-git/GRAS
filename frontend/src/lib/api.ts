@@ -16,7 +16,8 @@ export type ApiOptions = {
   signal?: AbortSignal;
 };
 
-const apiRoot = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const configuredApiRoot = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+const apiRoot = window.location.hostname === 'gras-gestion.netlify.app' ? '/api' : configuredApiRoot;
 
 export async function apiRequest<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' });
